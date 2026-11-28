@@ -87,7 +87,7 @@ export default function Home() {
         <p className="mt-4 text-sm text-stone-600">
           With Wispr Flow installed, put the cursor in any text box and dictate. Without a language-model key the app still runs:
           sample stories are pre-filled, free speech is kept whole for the doctor, and the dictated prescription is parsed by rules.
-          Speech output in the twelve voice languages needs no key. The screen is hands-free: it speaks, listens until you stop, and answers; the first touch only opens the microphone.
+          Speech output in the twelve voice languages needs no key. The screen is hands-free: it speaks, listens until you stop, and answers; the first touch only opens the microphone. In a loud hall, switch to hold-to-speak under the panel.
         </p>
       </section>
 

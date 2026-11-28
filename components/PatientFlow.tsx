@@ -4,7 +4,8 @@ import { LANGS, getStrings, langMeta } from "@/lib/i18n";
 import type { FieldKey, Fields, IntakeResult, Lang, Medicine, Visit } from "@/lib/types";
 import { command, languageFromSpeech, yesNo } from "@/lib/voicewords";
 import { AutoVoice } from "./AutoVoice";
-import { useListener, wordCount, type SpeechResult } from "./useSpeech";
+import { HoldToSpeak } from "./HoldToSpeak";
+import { useListener, wordCount, type ListenState, type SpeechResult } from "./useSpeech";
 import { useSpeak } from "./useSpeak";
 import { usePoll } from "./usePoll";
 import { Big, Card, Shell, Spoken, useStatus } from "./ui";
@@ -35,6 +36,8 @@ export function PatientFlow() {
   const [visitId, setVisitId] = useState<string | null>(null);
   const [demos, setDemos] = useState<{ id: string; lang: Lang; title: string; story: string }[]>([]);
   const [kiosk, setKiosk] = useState(false);
+  // Hands-free by default. ?touch=1 (or the switch on screen) gives hold-to-speak for a loud hall.
+  const [handsFree, setHandsFree] = useState(true);
   const [armed, setArmed] = useState(false);
   const [turn, setTurn] = useState(0);
   const silences = useRef(0);
@@ -61,7 +64,9 @@ export function PatientFlow() {
   useEffect(() => {
     const t = setTimeout(() => {
       try {
-        setKiosk(new URLSearchParams(window.location.search).has("kiosk"));
+        const q = new URLSearchParams(window.location.search);
+        setKiosk(q.has("kiosk"));
+        if (q.has("touch")) setHandsFree(false);
         const raw = sessionStorage.getItem(SESSION_KEY);
         if (raw) {
           const j = JSON.parse(raw) as { lang: Lang; visitId: string | null; phase: Phase };
@@ -259,7 +264,7 @@ export function PatientFlow() {
 
   const route = async (r: SpeechResult) => {
     switch (phase) {
-      case "lang": { const l = languageFromSpeech(r.text, r.language); if (l) pickLang(l); else onSilence(); break; }
+      case "lang": { const l = languageFromSpeech(r.text); if (l) pickLang(l); else onSilence(); break; }
       case "intake": { if (wordCount(r.text) <= 3 && command(r.text) === "staff") return toStaff(); await onIntake(r); break; }
       case "followup": await onAnswer(r); break;
       case "fix": await onFix(r); break;
@@ -284,7 +289,7 @@ export function PatientFlow() {
 
   const doctorMsgId = lastDoctor(visit)?.id ?? null;
   useEffect(() => {
-    if (!armed || speaking || busy || !LISTENABLE.includes(phase) || !canListen) return;
+    if (!handsFree || !armed || speaking || busy || !LISTENABLE.includes(phase) || !canListen) return;
     if (phase === "room" && (!doctorMsgId || doctorMsgId === answered.current)) return;
     if (phase === "summary" && summaryListens.current >= 4) return;
     let live = true;
@@ -296,7 +301,7 @@ export function PatientFlow() {
       await route(r);
     })();
     return () => { live = false; L.abort(); };
-  }, [armed, speaking, busy, phase, turn, canListen, doctorMsgId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [handsFree, armed, speaking, busy, phase, turn, canListen, doctorMsgId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reception tablet: after a token, a staff call or the end of a visit, greet the next patient.
   useEffect(() => {
@@ -315,7 +320,13 @@ export function PatientFlow() {
   };
 
   const voiceLabels = { listening: s.listening, thinking: s.processing, speaking: s.appName, tapToTalk: s.tapToStart, typeHint: s.typeHint, send: s.send, noVoiceIn: s.noVoiceIn };
-  const voiceProps = { state: L.state, speaking, armed, interim: L.interim, level: L.level, canListen, labels: voiceLabels, onTap, disabled: busy };
+  const voiceProps = {
+    mode: (handsFree ? "auto" : "hold") as "auto" | "hold",
+    auto: { state: L.state, speaking, armed, interim: L.interim, level: L.level, canListen, labels: voiceLabels, onTap },
+    hold: { lang, locale: meta.bcp47, serverStt, voiceIn: meta.voiceIn, labels: { hold: s.hold, listening: s.listening, typeHint: s.typeHint, send: s.send, noSpeech: s.noSpeech, noVoiceIn: s.noVoiceIn, thinking: s.processing } },
+    disabled: busy,
+    onToggle: () => { L.abort(); stop(); setHandsFree((h) => !h); },
+  };
   const staffButton = <Big tone="light" onClick={toStaff}>{s.callStaff}</Big>;
 
   // ---- render --------------------------------------------------------------
@@ -341,7 +352,7 @@ export function PatientFlow() {
               {armed && (
                 <AutoVoice state={L.state} speaking={speaking} armed={armed} interim={L.interim} level={L.level} canListen={canListen}
                   labels={{ ...voiceLabels, speaking: "Sollunga", tapToTalk: g0.tapToStart }} onTap={onTap}
-                  onSubmit={(r) => { const l = languageFromSpeech(r.text, r.language); if (l) pickLang(l); }} />
+                  onSubmit={(r) => { const l = languageFromSpeech(r.text); if (l) pickLang(l); }} />
               )}
             </>
           )}
@@ -379,7 +390,7 @@ export function PatientFlow() {
 
         {phase === "intake" && (
           <>
-            <AutoVoice {...voiceProps} onSubmit={onIntake} />
+            <VoiceInput {...voiceProps} onSubmit={onIntake} />
             {(failures >= 2 || !canListen) && staffButton}
             {demos.length > 0 && (
               <details className="text-sm text-stone-500">
@@ -402,7 +413,7 @@ export function PatientFlow() {
         {phase === "followup" && (
           <>
             <p className="text-sm text-stone-500">{asked + 1} / {MAX_QUESTIONS}</p>
-            <AutoVoice {...voiceProps} onSubmit={onAnswer} />
+            <VoiceInput {...voiceProps} onSubmit={onAnswer} />
             {(failures >= 2 || !canListen) && staffButton}
           </>
         )}
@@ -413,11 +424,11 @@ export function PatientFlow() {
               <Big tone="accent" onClick={confirm} disabled={busy} className="h-20">{s.yes}</Big>
               <Big tone="light" onClick={() => { setPhase("fix"); say(s.fixPrompt); }} disabled={busy} className="h-20">{s.fix}</Big>
             </div>
-            <AutoVoice {...voiceProps} onSubmit={route} />
+            <VoiceInput {...voiceProps} onSubmit={route} />
           </>
         )}
 
-        {phase === "fix" && <AutoVoice {...voiceProps} onSubmit={onFix} />}
+        {phase === "fix" && <VoiceInput {...voiceProps} onSubmit={onFix} />}
 
         {phase === "staff" && <Big tone="light" onClick={startOver}>{s.startOver}</Big>}
 
@@ -453,7 +464,7 @@ export function PatientFlow() {
                 </div>
               ))}
             </div>
-            <AutoVoice {...voiceProps} onSubmit={(r) => { answered.current = doctorMsgId; void onPatientSay(r); }} />
+            <VoiceInput {...voiceProps} record onSubmit={(r) => { answered.current = doctorMsgId; void onPatientSay(r); }} />
           </>
         )}
 
@@ -473,7 +484,7 @@ export function PatientFlow() {
               <Big tone="light" onClick={slower}>{s.slower}</Big>
             </div>
             {phase === "summary" && <p className="text-sm text-stone-500 text-center">{s.sayRepeatOrSlower}</p>}
-            {phase === "summary" && <AutoVoice {...voiceProps} onSubmit={route} />}
+            {phase === "summary" && <VoiceInput {...voiceProps} onSubmit={route} />}
             <Card className="text-center">
               <p className="text-stone-500 text-sm">{s.showPharmacy}</p>
               <p className="text-5xl font-bold tabular-nums">{visit.token}</p>
@@ -484,6 +495,30 @@ export function PatientFlow() {
         )}
       </div>
     </Shell>
+  );
+}
+
+type VoiceInputProps = {
+  mode: "auto" | "hold";
+  auto: { state: ListenState; speaking: boolean; armed: boolean; interim: string; level: number; canListen: boolean; labels: React.ComponentProps<typeof AutoVoice>["labels"]; onTap: () => void };
+  hold: { lang: Lang; locale: string; serverStt: boolean; voiceIn: boolean; labels: React.ComponentProps<typeof HoldToSpeak>["labels"] };
+  disabled?: boolean;
+  record?: boolean;
+  onToggle: () => void;
+  onSubmit: (r: SpeechResult) => void;
+};
+
+/** Hands-free panel or hold-to-speak button, with a small switch between them for loud halls. */
+function VoiceInput({ mode, auto, hold, disabled, record, onToggle, onSubmit }: VoiceInputProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      {mode === "auto"
+        ? <AutoVoice {...auto} disabled={disabled} onSubmit={onSubmit} />
+        : <HoldToSpeak {...hold} record={record} disabled={disabled} onSubmit={onSubmit} />}
+      <button type="button" onClick={onToggle} className="self-end text-xs text-stone-500 underline underline-offset-4">
+        {mode === "auto" ? "✋ hold-to-speak instead (loud hall)" : "🎤 hands-free"}
+      </button>
+    </div>
   );
 }
 

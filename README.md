@@ -37,13 +37,13 @@ With **Wispr Flow** installed, put the cursor in any text box and dictate. Flow 
 
 The patient screen is a loop: speak, listen until the patient stops, act, speak again. The first touch (the language button on a phone, the start button on the tablet) is only there because browsers will not open a microphone without one. After that:
 
-- the language is picked by voice ("Tamil", "ಕನ್ನಡ", "bangla"…), or by the detected language when the server engine is on;
+- the language is picked by voice ("Tamil", "ಕನ್ನಡ", "bangla"…) or by a tap; the app never guesses it from how the patient sounds;
 - the read-back is confirmed with "yes" / "ஆம்" / "हाँ" or sent back with "no" / "இல்லை" / "नहीं";
 - in the consulting room the phone speaks the doctor's question and listens for the answer;
 - the prescription summary takes "again" and "slower" in every language;
 - silence re-asks the question, a long silence calls staff on the tablet and pauses on a phone; the tablet greets the next patient by itself after a token.
 
-Buttons and the text box stay on screen, so a touch or Wispr Flow always works too. End of speech comes from the browser recogniser, or from a small energy detector on the recorded path.
+Buttons and the text box stay on screen, so a touch or Wispr Flow always works too. End of speech comes from the browser recogniser, or from a small energy detector on the recorded path. It is turn-taking, not always-on: the screen listens only after it has spoken and stops on silence. In a loud hall, `?touch=1` or the switch under the panel gives hold-to-speak instead.
 
 ## Code-mixing and accents
 
