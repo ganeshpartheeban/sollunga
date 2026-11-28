@@ -40,7 +40,7 @@ export function ReceptionScreen() {
           {qr && // eslint-disable-next-line @next/next/no-img-element
           <img src={qr} alt="QR code to the patient screen" className="mx-auto mt-2 rounded-lg" width={220} height={220} />}
           <a href="/patient" className="block mt-3 text-accent underline">Start on this tablet</a>
-          <p className="text-xs text-stone-500 mt-3">Hold to speak. Tamil, Hindi or English. Staff can type for the patient in the box below the mic.</p>
+          <p className="text-xs text-stone-500 mt-3">Hold to speak in any of the 22 scheduled Indian languages or English. Staff can type for the patient in the box below the mic.</p>
         </Card>
       </div>
     </Shell>

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { Lang } from "@/lib/types";
 
 export function Shell({ title, screen, children, wide }: { title: string; screen?: string; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -19,7 +20,7 @@ export function Shell({ title, screen, children, wide }: { title: string; screen
   );
 }
 
-export type Status = { llm: string; llmFast: string; llmStrong: string; tts: string; mode: "full" | "keyless" };
+export type Status = { llm: string; llmFast: string; llmStrong: string; tts: string; mode: "full" | "keyless"; languages: number; voiceIn: string[]; voiceOut: string[]; topLangs: Lang[] };
 
 export function useStatus() {
   const [s, setS] = useState<Status | null>(null);

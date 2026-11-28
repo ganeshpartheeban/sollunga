@@ -85,7 +85,7 @@ export function DoctorScreen() {
               <Card>
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div>
-                    <p className="text-sm text-stone-500">Token {visit.token} · {langMeta(visit.lang).label}</p>
+                    <p className="text-sm text-stone-500">Token {visit.token} · {langMeta(visit.lang).english} · <span lang={langMeta(visit.lang).bcp47}>{langMeta(visit.lang).label}</span></p>
                     <h1 className="text-2xl font-semibold">{visit.fields.name ?? "Unnamed"}{visit.fields.age ? `, ${visit.fields.age}` : ""}{visit.fields.sex ? `, ${visit.fields.sex}` : ""}</h1>
                   </div>
                   {visit.status === "waiting" && (
@@ -177,7 +177,7 @@ export function DoctorScreen() {
 
 function Replay({ m, lang }: { m: Visit["messages"][number]; lang: Visit["lang"] }) {
   const play = () => {
-    const src = m.audio ?? `/api/tts?lang=${langMeta(lang).tts}&text=${encodeURIComponent(m.text)}`;
+    const src = m.audio ?? `/api/tts?lang=${lang}&text=${encodeURIComponent(m.text)}`;
     new Audio(src).play().catch(() => {});
   };
   return <button type="button" onClick={play} className="text-xs text-accent underline">▶ replay {m.audio ? "audio" : "(spoken original)"}</button>;

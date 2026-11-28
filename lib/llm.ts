@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { FIELD_KEYS, type FieldKey, type Fields, type Lang, type Medicine, type Prescription } from "./types";
-import { STRINGS, FIELD_LABELS, langMeta } from "./i18n";
+import { getStrings, FIELD_LABELS, langForPrompt } from "./i18n";
 import { matchGeneric } from "./medicines";
 
 // Language model layer. Small and fast model for live speech (intake, chat translation),
@@ -15,8 +15,6 @@ const STRONG = () => process.env.LLM_STRONG_MODEL || "claude-opus-5-5";
 let _client: Anthropic | null = null;
 const client = () => (_client ??= new Anthropic());
 
-const LANG_NAME: Record<Lang, string> = { ta: "Tamil", hi: "Hindi", en: "English" };
-
 const FieldsSchema = z.object(
   Object.fromEntries(FIELD_KEYS.map((k) => [k, z.string().nullable()])) as Record<FieldKey, z.ZodNullable<z.ZodString>>
 );
@@ -25,8 +23,8 @@ const IntakeSchema = z.object({ fields: FieldsSchema, storyEn: z.string(), readb
 export async function llmIntake(input: {
   transcript: string; lang: Lang; prior?: Fields | null; answerTo?: FieldKey | null; mode?: "new" | "answer" | "fix";
 }): Promise<{ fields: Fields; storyEn: string; readback: string }> {
-  const L = LANG_NAME[input.lang];
-  const s = STRINGS[input.lang];
+  const L = langForPrompt(input.lang);
+  const s = getStrings(input.lang);
   const system = `You fill a hospital registration form from what a patient said at the reception desk.
 The patient speaks ${L}, often mixed with English medical words (sugar, BP, tablet, injection) and numbers in either language. Expect that; do not be confused by it.
 Rules:
@@ -36,7 +34,7 @@ Rules:
 - complaint: the patient's own words in plain English. No diagnosis, no medical interpretation, no suggestion of any medicine.
 - conditions / medicines / allergies: plain English, keep brand or generic names as said.
 - storyEn: a faithful first-person English version of everything the patient said. Keep it complete.
-- readback: ONE short spoken sentence in ${L}${input.lang === "en" ? "" : ` (in ${L} script)`} that repeats the known name, age, complaint, since and conditions, ending with "${s.confirmQ}". Natural, as a kind receptionist would say it.
+- readback: ONE short spoken sentence in ${L} that repeats the known name, age, complaint, since and conditions, ending with "${s.confirmQ}". Natural, as a kind receptionist would say it.
 Output only the JSON object.`;
 
   const prior = input.prior ? `\nFields so far (keep unless corrected): ${JSON.stringify(input.prior)}` : "";
@@ -66,7 +64,7 @@ export async function llmTranslate(text: string, from: Lang, to: Lang): Promise<
     model: FAST(),
     max_tokens: 1024,
     output_config: { effort: "low" },
-    system: `Translate the message from ${LANG_NAME[from]} to ${LANG_NAME[to]}${to === "en" ? "" : ` (${LANG_NAME[to]} script)`} for a doctor-patient conversation. Keep medical words, medicine names and numbers exactly. Plain spoken register. Output only the translation.`,
+    system: `Translate the message from ${langForPrompt(from)} to ${langForPrompt(to)} for a doctor-patient conversation. Keep medical words, medicine names and numbers exactly. Plain spoken register. Output only the translation.`,
     messages: [{ role: "user", content: text }],
   });
   const block = res.content.find((b) => b.type === "text");
@@ -116,15 +114,13 @@ const LocalSchema = z.object({ medicineNames: z.array(z.string()), advice: z.str
 /** Transliterated medicine names and translated advice for the spoken summary. */
 export async function llmLocalize(p: Prescription, lang: Lang): Promise<{ medicineNames: string[]; advice: string }> {
   if (lang === "en") return { medicineNames: p.medicines.map((m) => m.name), advice: p.advice };
-  const L = LANG_NAME[lang];
+  const L = langForPrompt(lang);
   const res = await client().messages.parse({
     model: FAST(),
     max_tokens: 1024,
     output_config: { effort: "low", format: zodOutputFormat(LocalSchema) },
-    system: `A ${L}-speaking patient will hear a prescription summary read aloud. Transliterate each medicine name into ${L} script so it sounds like the English name (do not translate it), in the same order. Translate the doctor's advice into simple spoken ${L} (${L} script), keeping the meaning exact. Output only JSON.`,
+    system: `A patient who speaks ${L} will hear a prescription summary read aloud. Transliterate each medicine name into that script so it sounds like the English name (do not translate it), in the same order. Translate the doctor's advice into simple spoken ${L}, keeping the meaning exact. Output only JSON.`,
     messages: [{ role: "user", content: JSON.stringify({ medicineNames: p.medicines.map((m) => m.name), advice: p.advice }) }],
   });
   return res.parsed_output ?? { medicineNames: p.medicines.map((m) => m.name), advice: p.advice };
 }
-
-export const speechLocale = (lang: Lang) => langMeta(lang).speech;

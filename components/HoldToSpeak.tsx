@@ -4,8 +4,10 @@ import { useHoldToSpeak, type SpeechResult } from "./useSpeech";
 
 type Props = {
   locale: string;
-  labels: { hold: string; listening: string; typeHint: string; send: string; noSpeech: string };
+  labels: { hold: string; listening: string; typeHint: string; send: string; noSpeech: string; noVoiceIn?: string };
   onSubmit: (r: SpeechResult) => void;
+  /** The browser is known to listen in this language. False shows the text box with a note instead of the mic. */
+  voiceIn?: boolean;
   record?: boolean;
   size?: "lg" | "md";
   disabled?: boolean;
@@ -14,10 +16,12 @@ type Props = {
 
 // One control, two inputs: hold the button and talk, or put the cursor in the box and let
 // Wispr Flow (or any keyboard) type. Both end in the same onSubmit.
-export function HoldToSpeak({ locale, labels, onSubmit, record = false, size = "lg", disabled, placeholder }: Props) {
-  const { supported, listening, interim, start, stop } = useHoldToSpeak(locale, onSubmit, record);
+export function HoldToSpeak({ locale, labels, onSubmit, voiceIn = true, record = false, size = "lg", disabled, placeholder }: Props) {
+  const { supported, listening, interim, error, start, stop } = useHoldToSpeak(locale, onSubmit, record);
   const [typed, setTyped] = useState("");
   const big = size === "lg";
+  const langUnsupported = !voiceIn || error === "language-not-supported";
+  const micBlocked = error === "not-allowed" || error === "audio-capture";
 
   const submitTyped = () => {
     const t = typed.trim();
@@ -28,7 +32,7 @@ export function HoldToSpeak({ locale, labels, onSubmit, record = false, size = "
 
   return (
     <div className="flex flex-col items-stretch gap-3 w-full">
-      {supported ? (
+      {supported && !langUnsupported && !micBlocked ? (
         <button
           type="button"
           disabled={disabled}
@@ -47,7 +51,7 @@ export function HoldToSpeak({ locale, labels, onSubmit, record = false, size = "
           {listening ? labels.listening : labels.hold}
         </button>
       ) : (
-        <p className="text-sm text-stone-600">{labels.noSpeech}</p>
+        <p className="text-sm text-stone-600">{langUnsupported && labels.noVoiceIn ? labels.noVoiceIn : labels.noSpeech}</p>
       )}
       {listening && interim && <p className="text-center text-stone-600 min-h-6" aria-live="polite">{interim}</p>}
       <div className="flex gap-2 items-end">

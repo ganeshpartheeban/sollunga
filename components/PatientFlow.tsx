@@ -1,12 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LANGS, STRINGS, langMeta } from "@/lib/i18n";
+import { LANGS, getStrings, langMeta } from "@/lib/i18n";
 import type { FieldKey, Fields, IntakeResult, Lang, Medicine, Visit } from "@/lib/types";
 import { HoldToSpeak } from "./HoldToSpeak";
 import { useSpeak } from "./useSpeak";
 import { usePoll } from "./usePoll";
 import { wordCount, type SpeechResult } from "./useSpeech";
-import { Big, Card, Shell, Spoken } from "./ui";
+import { Big, Card, Shell, Spoken, useStatus } from "./ui";
 import { medicineSentence, formatDateLocal } from "@/lib/summary";
 
 type Phase = "lang" | "intake" | "followup" | "readback" | "fix" | "token" | "called" | "room" | "summary" | "done" | "staff";
@@ -14,7 +14,7 @@ const MAX_QUESTIONS = 3;
 const SESSION_KEY = "sollunga.patient";
 
 export function PatientFlow() {
-  const [lang, setLang] = useState<Lang>("ta");
+  const [lang, setLang] = useState<Lang>("hi");
   const [phase, setPhase] = useState<Phase>("lang");
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<Fields | null>(null);
@@ -28,10 +28,11 @@ export function PatientFlow() {
   const [notice, setNotice] = useState<string | null>(null);
   const [visitId, setVisitId] = useState<string | null>(null);
   const [demos, setDemos] = useState<{ id: string; lang: Lang; title: string; story: string }[]>([]);
+  const status = useStatus();
 
-  const s = STRINGS[lang];
+  const s = getStrings(lang);
   const meta = langMeta(lang);
-  const { speak, stop, speaking } = useSpeak(meta.tts);
+  const { speak, stop, speaking, unavailable: noVoiceOut } = useSpeak(lang);
   const { data: visit } = usePoll<Visit>(visitId ? `/api/visits/${visitId}` : null, 1500);
 
   // Survive a refresh on the tablet: remember language, phase and visit.
@@ -58,7 +59,7 @@ export function PatientFlow() {
   const pickLang = (l: Lang) => {
     setLang(l);
     setPhase("intake");
-    setTimeout(() => { setNotice(STRINGS[l].intro); speak(STRINGS[l].intro); }, 50);
+    setTimeout(() => { setNotice(getStrings(l).intro); speak(getStrings(l).intro); }, 50);
   };
 
   const tooShort = (r: SpeechResult, min = 3) => wordCount(r.text) < min || (r.confidence !== null && r.confidence < 0.4);
@@ -199,36 +200,55 @@ export function PatientFlow() {
     setPhase("lang");
   };
 
-  const labels = { hold: s.hold, listening: s.listening, typeHint: s.typeHint, send: s.send, noSpeech: s.noSpeech };
+  const labels = { hold: s.hold, listening: s.listening, typeHint: s.typeHint, send: s.send, noSpeech: s.noSpeech, noVoiceIn: s.noVoiceIn };
+  const staffButton = <Big tone="light" onClick={() => { setPhase("staff"); say(s.staffComing); }}>{s.callStaff}</Big>;
 
   // ---- render --------------------------------------------------------------
   if (phase === "lang") {
+    // The hospital's own languages first (SOLLUNGA_LANGS), then all 22 scheduled languages and English by speakers.
+    const top = status?.topLangs ?? [];
+    const ordered = [...top.map((c) => LANGS.find((l) => l.code === c)!).filter(Boolean), ...LANGS.filter((l) => !top.includes(l.code))];
+    const demoLangs = new Set(demos.map((d) => d.lang));
     return (
       <Shell title="Patient" screen="reception tablet / phone">
-        <div className="flex flex-col gap-4 pt-6">
-          <p className="text-center text-stone-600">உங்கள் மொழியைத் தொடுங்கள் · अपनी भाषा छुएँ · Touch your language</p>
-          {LANGS.map((l) => (
-            <Big key={l.code} onClick={() => pickLang(l.code)} className="h-24 text-3xl">{l.label}</Big>
-          ))}
+        <div className="flex flex-col gap-4 pt-4">
+          <p className="text-center text-stone-600">Touch your language · अपनी भाषा छुएँ · உங்க மொழியைத் தொடுங்க</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {ordered.map((l, i) => (
+              <button
+                key={l.code}
+                type="button"
+                onClick={() => pickLang(l.code)}
+                lang={l.bcp47}
+                dir={l.rtl ? "rtl" : "ltr"}
+                className={`min-h-24 rounded-2xl px-3 py-3 flex flex-col items-center justify-center gap-1 active:scale-[0.98] transition ${i < top.length ? "bg-stone-900 text-white" : "bg-white border border-stone-200/80 text-stone-900"}`}
+              >
+                <span className="text-2xl font-semibold leading-tight">{l.label}</span>
+                <span className="text-xs opacity-70" dir="ltr">{l.english}{l.voiceIn ? " · 🎤" : ""}{demoLangs.has(l.code) ? " · ✎" : ""}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-stone-500 text-center">🎤 this phone can listen in that language · ✎ has a sample story · others: type, or staff types for you</p>
         </div>
       </Shell>
     );
   }
 
   return (
-    <Shell title="Patient" screen={meta.label}>
-      <div className="flex flex-col gap-4">
+    <Shell title="Patient" screen={`${meta.english} · ${meta.label}`}>
+      <div className="flex flex-col gap-4" lang={meta.bcp47} dir={meta.rtl ? "rtl" : "ltr"}>
         {notice && (
           <Card className={`border-amber-200 bg-amber-50/60 ${speaking ? "ring-2 ring-accent/40" : ""}`}>
             <Spoken text={notice} />
             <button type="button" onClick={() => speak(notice)} className="mt-2 text-sm text-accent underline underline-offset-4">🔊 {s.repeat}</button>
+            {noVoiceOut && <p className="mt-2 text-sm text-stone-600">🔇 {s.noVoiceOut}</p>}
           </Card>
         )}
 
         {phase === "intake" && (
           <>
-            <HoldToSpeak locale={meta.speech} labels={labels} onSubmit={onIntake} disabled={busy} />
-            {failures >= 2 && <Big tone="light" onClick={() => { setPhase("staff"); say(s.staffComing); }}>{s.callStaff}</Big>}
+            <HoldToSpeak locale={meta.bcp47} voiceIn={meta.voiceIn} labels={labels} onSubmit={onIntake} disabled={busy} />
+            {(failures >= 2 || !meta.voiceIn) && staffButton}
             {demos.length > 0 && (
               <details className="text-sm text-stone-500">
                 <summary className="cursor-pointer">Sample stories (for evaluators without a key)</summary>
@@ -238,7 +258,9 @@ export function PatientFlow() {
                       <span className="font-medium text-stone-800">{d.title}</span><br /><span className="text-stone-500">{d.story}</span>
                     </button>
                   ))}
-                  {demos.filter((d) => d.lang === lang).length === 0 && <span>No sample in this language. Tamil has two, Hindi one.</span>}
+                  {demos.filter((d) => d.lang === lang).length === 0 && (
+                    <span>No sample in this language. Samples exist in {[...new Set(demos.map((d) => langMeta(d.lang).english))].join(", ")}.</span>
+                  )}
                 </div>
               </details>
             )}
@@ -248,8 +270,8 @@ export function PatientFlow() {
         {phase === "followup" && (
           <>
             <p className="text-sm text-stone-500">{asked + 1} / {MAX_QUESTIONS}</p>
-            <HoldToSpeak locale={meta.speech} labels={{ ...labels, hold: s.answerHint }} onSubmit={onAnswer} disabled={busy} />
-            {failures >= 2 && <Big tone="light" onClick={() => { setPhase("staff"); say(s.staffComing); }}>{s.callStaff}</Big>}
+            <HoldToSpeak locale={meta.bcp47} voiceIn={meta.voiceIn} labels={{ ...labels, hold: s.answerHint }} onSubmit={onAnswer} disabled={busy} />
+            {(failures >= 2 || !meta.voiceIn) && staffButton}
           </>
         )}
 
@@ -260,7 +282,7 @@ export function PatientFlow() {
           </div>
         )}
 
-        {phase === "fix" && <HoldToSpeak locale={meta.speech} labels={labels} onSubmit={onFix} disabled={busy} />}
+        {phase === "fix" && <HoldToSpeak locale={meta.bcp47} voiceIn={meta.voiceIn} labels={labels} onSubmit={onFix} disabled={busy} />}
 
         {phase === "staff" && <Big tone="light" onClick={startOver}>{s.startOver}</Big>}
 
@@ -295,7 +317,7 @@ export function PatientFlow() {
                 </div>
               ))}
             </div>
-            <HoldToSpeak locale={meta.speech} labels={{ ...labels, hold: s.answerHint }} onSubmit={onPatientSay} record disabled={busy} />
+            <HoldToSpeak locale={meta.bcp47} voiceIn={meta.voiceIn} labels={{ ...labels, hold: s.answerHint }} onSubmit={onPatientSay} record disabled={busy} />
           </>
         )}
 
@@ -328,7 +350,7 @@ export function PatientFlow() {
 }
 
 function MedicineCard({ m, lang }: { m: Medicine; lang: Lang }) {
-  const s = STRINGS[lang];
+  const s = getStrings(lang);
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { llmEnabled, llmIntake } from "@/lib/llm";
 import { fallbackIntake } from "@/lib/fallback";
 import { findRedFlags } from "@/lib/redflags";
-import { FIELD_KEYS, type FieldKey, type Fields, type IntakeResult, type Lang } from "@/lib/types";
+import { FIELD_KEYS, isLang, type FieldKey, type Fields, type IntakeResult, type Lang } from "@/lib/types";
 import { FOLLOWUP_ORDER } from "@/lib/i18n";
 
 // Turns what the patient said into the fixed registration fields.
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     transcript?: string; lang?: Lang; prior?: Fields | null; answerTo?: FieldKey | null; mode?: "new" | "answer" | "fix"; story?: string;
   };
   const transcript = (body.transcript ?? "").trim();
-  const lang: Lang = body.lang === "hi" || body.lang === "en" ? body.lang : "ta";
+  const lang: Lang = isLang(body.lang) ? body.lang : "hi";
   if (!transcript) return Response.json({ error: "empty" }, { status: 400 });
 
   let result: { fields: Fields; storyEn: string | null; readback: string; source: IntakeResult["source"] };

@@ -42,6 +42,43 @@ export const DEMO_STORIES: DemoStory[] = [
     },
     readback: "रमेश, चालीस साल, दो दिन से बुखार और बदन दर्द। सही है?",
   },
+  {
+    id: "lakshmi",
+    lang: "kn",
+    title: "Lakshmi · knee pain (Kannada)",
+    story: "ನನ್ನ ಹೆಸರು ಲಕ್ಷ್ಮಿ, ವಯಸ್ಸು ಅರವತ್ತೆರಡು. ಒಂದು ತಿಂಗಳಿಂದ ಮಂಡಿ ನೋವು, ಮೆಟ್ಟಿಲು ಹತ್ತೋಕೆ ಆಗ್ತಿಲ್ಲ. ಬಿಪಿ ಇದೆ, ಅಮ್ಲೋಡಿಪಿನ್ ತಗೋತಿದ್ದೀನಿ. ಜಯನಗರದಲ್ಲಿ ಇದ್ದೀನಿ.",
+    storyEn: "My name is Lakshmi, I am sixty-two. Knee pain for a month, I can't climb stairs. I have BP, I take amlodipine. I live in Jayanagar.",
+    fields: {
+      name: "Lakshmi", age: "62", sex: "Female", phone: null, area: "Jayanagar",
+      complaint: "Knee pain, cannot climb stairs", since: "1 month", conditions: "High blood pressure",
+      medicines: "Amlodipine", allergies: null,
+    },
+    readback: "ಲಕ್ಷ್ಮಿ, ಅರವತ್ತೆರಡು ವರ್ಷ, ಒಂದು ತಿಂಗಳಿಂದ ಮಂಡಿ ನೋವು, ಬಿಪಿ ಇದೆ. ಸರಿನಾ?",
+  },
+  {
+    id: "rahim",
+    lang: "bn",
+    title: "Rahim · cough and fever (Bengali)",
+    story: "আমার নাম রহিম, বয়স আটাশ। পাঁচ দিন ধরে কাশি আর জ্বর, রাতে বেশি হয়। অন্য কোনো অসুখ নেই। মালদা থেকে এসেছি, এখন হোয়াইটফিল্ডে থাকি। ফোন নম্বর 97400 55667।",
+    storyEn: "My name is Rahim, twenty-eight. Cough and fever for five days, worse at night. No other illness. I came from Malda, now staying in Whitefield. Phone number 97400 55667.",
+    fields: {
+      name: "Rahim", age: "28", sex: "Male", phone: "97400 55667", area: "Whitefield",
+      complaint: "Cough and fever, worse at night", since: "5 days", conditions: "None", medicines: null, allergies: null,
+    },
+    readback: "রহিম, আটাশ বছর, পাঁচ দিন ধরে কাশি আর জ্বর। ঠিক আছে?",
+  },
+  {
+    id: "padma",
+    lang: "te",
+    title: "Padma · breathless (Telugu, red flag)",
+    story: "నా పేరు పద్మ, వయసు యాభై ఐదు. రెండు రోజుల నుంచి ఊపిరి ఆడటం లేదు, నడిస్తే ఆయాసం వస్తోంది. షుగర్ ఉంది. హెబ్బాళ్‌లో ఉంటున్నాను.",
+    storyEn: "My name is Padma, fifty-five. For two days I can't breathe properly, I get breathless when I walk. I have sugar. I stay in Hebbal.",
+    fields: {
+      name: "Padma", age: "55", sex: "Female", phone: null, area: "Hebbal",
+      complaint: "Breathlessness, worse on walking", since: "2 days", conditions: "Diabetes (sugar)", medicines: null, allergies: null,
+    },
+    readback: "పద్మ, యాభై ఐదు ఏళ్ళు, రెండు రోజుల నుంచి ఊపిరి ఆడటం లేదు, షుగర్ ఉంది. సరేనా?",
+  },
 ];
 
 export const DEMO_DICTATION =

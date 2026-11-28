@@ -7,4 +7,7 @@ services:
     env_file:
       - path: .env
         required: false
+    # Optional: the hospital's own languages first on the picker, e.g. SOLLUNGA_LANGS=kn,ta,te,hi,en
+    environment:
+      - SOLLUNGA_LANGS=${SOLLUNGA_LANGS:-}
     restart: unless-stopped

@@ -1,5 +1,5 @@
 import { emptyFields, type FieldKey, type Fields, type Lang, type Medicine, type Prescription } from "./types";
-import { STRINGS } from "./i18n";
+import { getStrings } from "./i18n";
 import { findGenerics } from "./medicines";
 import { firstNumber, wordsToDigits } from "./numbers";
 import { findDemo } from "./demo";
@@ -8,17 +8,19 @@ import { findDemo } from "./demo";
 // come back fully filled, free speech is kept whole as the complaint and the follow-up
 // questions fill the rest, and the dictated prescription is parsed with rules.
 
+// "age" / "years" in the languages the browser can listen in.
+const AGE_WORDS = /year|age|வயசு|வயது|उम्र|साल|वय|वर्ष|उमेर|వయసు|ఏళ్ళు|సంవత్సర|ವಯಸ್ಸು|ವರ್ಷ|വയസ്സ്|വയസ്|ઉંમર|વર્ષ|বয়স|বছর|ਉਮਰ|ਸਾਲ|عمر|سال|ବୟସ|ବର୍ଷ/i;
+
 export function fallbackIntake(input: {
   transcript: string; lang: Lang; prior?: Fields | null; answerTo?: FieldKey | null; mode?: "new" | "answer" | "fix";
 }): { fields: Fields; storyEn: string | null; readback: string; source: "fallback" | "demo" } {
-  const s = STRINGS[input.lang];
   if (!input.mode || input.mode === "new") {
     const demo = findDemo(input.transcript);
     if (demo) return { fields: { ...demo.fields }, storyEn: demo.storyEn, readback: demo.readback, source: "demo" };
     const fields = emptyFields();
     fields.complaint = input.transcript.trim();
     const n = firstNumber(input.transcript);
-    if (n && n > 0 && n < 110 && /year|age|வயசு|வயது|उम्र|साल/i.test(input.transcript)) fields.age = String(n);
+    if (n && n > 0 && n < 110 && AGE_WORDS.test(input.transcript)) fields.age = String(n);
     return { fields, storyEn: input.lang === "en" ? input.transcript : null, readback: readbackFrom(fields, input.lang), source: "fallback" };
   }
   const fields: Fields = { ...(input.prior ?? emptyFields()) };
@@ -34,11 +36,10 @@ export function fallbackIntake(input: {
   }
   const storyEn = input.lang === "en" ? [input.prior?.complaint, input.transcript].filter(Boolean).join(". ") : null;
   return { fields, storyEn, readback: readbackFrom(fields, input.lang), source: "fallback" };
-  void s;
 }
 
 function readbackFrom(f: Fields, lang: Lang): string {
-  const s = STRINGS[lang];
+  const s = getStrings(lang);
   const parts = [f.name, f.age, f.complaint, f.since, f.conditions].filter(Boolean);
   return parts.join(", ") + ". " + s.confirmQ;
 }

@@ -19,11 +19,14 @@ function getSR(): (new () => SR) | null {
 }
 
 export type SpeechResult = { text: string; confidence: number | null; audio: string | null };
+// Errors worth telling the patient about; everything else just ends the session.
+export type SpeechError = "language-not-supported" | "not-allowed" | "audio-capture" | null;
 
 export function useHoldToSpeak(locale: string, onFinal: (r: SpeechResult) => void, record = false) {
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
+  const [error, setError] = useState<SpeechError>(null);
   const rec = useRef<SR | null>(null);
   const finalText = useRef("");
   const confidences = useRef<number[]>([]);
@@ -54,7 +57,12 @@ export function useHoldToSpeak(locale: string, onFinal: (r: SpeechResult) => voi
       }
       setInterim(interimStr);
     };
-    r.onerror = () => { /* 'no-speech' and friends end the session; onend delivers whatever we have */ };
+    r.onerror = (e) => {
+      // 'no-speech' and friends just end the session; onend delivers whatever we have.
+      if (e.error === "language-not-supported" || e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
+        setError(e.error === "service-not-allowed" ? "not-allowed" : e.error);
+      }
+    };
     r.onend = async () => {
       setListening(false);
       setInterim("");
@@ -99,7 +107,7 @@ export function useHoldToSpeak(locale: string, onFinal: (r: SpeechResult) => voi
 
   useEffect(() => () => { try { rec.current?.abort(); } catch { /* ignore */ } }, []);
 
-  return { supported, listening, interim, start, stop };
+  return { supported, listening, interim, error, start, stop };
 }
 
 export function wordCount(s: string) {

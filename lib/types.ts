@@ -1,4 +1,10 @@
-export type Lang = "ta" | "hi" | "en";
+// The 22 scheduled languages of India plus English, ordered by first-language speakers.
+export const LANG_CODES = [
+  "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "or", "ml", "pa", "as",
+  "mai", "sat", "ks", "ne", "sd", "doi", "kok", "mni", "brx", "sa", "en",
+] as const;
+export type Lang = (typeof LANG_CODES)[number];
+export const isLang = (x: unknown): x is Lang => typeof x === "string" && (LANG_CODES as readonly string[]).includes(x);
 
 export const FIELD_KEYS = [
   "name", "age", "sex", "phone", "area",
