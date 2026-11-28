@@ -10,7 +10,7 @@ const screens = [
 ];
 
 const steps = [
-  ["Taps his language", "The tablet asks, in Tamil, for his name, age and what's troubling him. He holds the button and talks. Mixed English words are fine."],
+  ["Says his language", "The tablet greets him and listens. He says “Tamil”, and from then on it talks to him in Tamil: name, age, what's troubling him. He just talks; mixed English words are fine."],
   ["Hears it back", "One sentence: “Murugan, 34, stomach pain three days, sugar patient, correct?” Only after yes does a token exist."],
   ["Doctor reads first", "The card shows the fields in English, his words in English, and the Tamil underneath. Chest pain or breathlessness puts a red banner on reception, quoting him."],
   ["Doctor dictates", "“Gastritis, pantoprazole 40 mg once a day before breakfast for seven days, review in a week.” It becomes a form. The doctor edits and confirms."],
@@ -29,7 +29,7 @@ export default function Home() {
         </div>
         <h1 className="mt-8 text-4xl sm:text-5xl font-bold tracking-tight text-stone-900">Tell your story once.</h1>
         <p className="mt-4 text-lg text-stone-700 max-w-2xl">
-          A voice-first hospital visit for the patient who can&apos;t read the English form. She speaks her own language at reception,
+          A hands-free hospital visit for the patient who can&apos;t read the English form. She speaks her own language at reception,
           the doctor reads it in English before she walks in, and she leaves hearing her prescription in that language.
           The doctor decides everything. The app never suggests a diagnosis or a medicine.
         </p>
@@ -87,14 +87,15 @@ export default function Home() {
         <p className="mt-4 text-sm text-stone-600">
           With Wispr Flow installed, put the cursor in any text box and dictate. Without a language-model key the app still runs:
           sample stories are pre-filled, free speech is kept whole for the doctor, and the dictated prescription is parsed by rules.
-          Speech output in the twelve voice languages needs no key.
+          Speech output in the twelve voice languages needs no key. The screen is hands-free: it speaks, listens until you stop, and answers; the first touch only opens the microphone.
         </p>
       </section>
 
       <section className="max-w-4xl mx-auto px-4 py-6">
         <h2 className="text-xl font-semibold">Honest limits</h2>
         <ul className="mt-3 text-stone-700 list-disc pl-5 space-y-1">
-          <li>Speech recognition is the browser&apos;s. Accuracy in a loud hall varies by language, which is why every step reads back before anything is stored.</li>
+          <li>Keyless, speech recognition is the browser&apos;s: twelve languages, and accents and a loud hall hurt. With a Sarvam key it runs on an Indian-accent engine in all 23, keeping Hinglish and Tanglish as spoken. Either way every step reads back before anything is stored.</li>
+          <li>The free voice is Google Translate&apos;s and sounds robotic, Tamil especially. A Sarvam or Google Cloud key swaps in natural voices.</li>
           <li>The patient-screen text in each language was written by the language model and awaits native-speaker review. Tamil and Hindi have been read by the team.</li>
           <li>The record lives in memory for the demo. A real deployment needs a database, logins per role and audit logs.</li>
           <li>Nothing here is medical advice. The doctor&apos;s confirm is the only thing that creates a prescription.</li>

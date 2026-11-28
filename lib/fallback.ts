@@ -9,7 +9,7 @@ import { findDemo } from "./demo";
 // questions fill the rest, and the dictated prescription is parsed with rules.
 
 // "age" / "years" in the languages the browser can listen in.
-const AGE_WORDS = /year|age|வயசு|வயது|उम्र|साल|वय|वर्ष|उमेर|వయసు|ఏళ్ళు|సంవత్సర|ವಯಸ್ಸು|ವರ್ಷ|വയസ്സ്|വയസ്|ઉંમર|વર્ષ|বয়স|বছর|ਉਮਰ|ਸਾਲ|عمر|سال|ବୟସ|ବର୍ଷ/i;
+const AGE_WORDS = /year|age|umar|umr|saal|vayasu|vayadu|vayas|varsha|boyos|boyosh|வயசு|வயது|उम्र|साल|वय|वर्ष|उमेर|వయసు|ఏళ్ళు|సంవత్సర|ವಯಸ್ಸು|ವರ್ಷ|വയസ്സ്|വയസ്|ઉંમર|વર્ષ|বয়স|বছর|ਉਮਰ|ਸਾਲ|عمر|سال|ବୟସ|ବର୍ଷ/i;
 
 export function fallbackIntake(input: {
   transcript: string; lang: Lang; prior?: Fields | null; answerTo?: FieldKey | null; mode?: "new" | "answer" | "fix";

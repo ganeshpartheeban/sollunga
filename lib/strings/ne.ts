@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "एक-एक अङ्क बिस्तारै भन्नुहोस्।",
   startOver: "फेरि सुरु गर्नुहोस्",
+  appName: "भन्नुहोस्",
+  appNameLatin: "Bhannuhos",
+  sayLanguage: "आफ्नो भाषा भन्नुहोस्, वा छुनुहोस्।",
+  sayYesOrNo: "ठीक छ भने “हो” भन्नुहोस्, बदल्नु छ भने “होइन”।",
+  sayRepeatOrSlower: "तपाईं “फेरि” वा “बिस्तारै” भन्न सक्नुहुन्छ।",
+  tapToStart: "सुरु गर्न छुनुहोस्",
 };
 export default t;

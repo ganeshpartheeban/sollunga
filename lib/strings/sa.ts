@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "एकैकम् अङ्कं मन्दं वदतु।",
   startOver: "पुनः आरभताम्",
+  appName: "वदतु",
+  appNameLatin: "Vadatu",
+  sayLanguage: "स्वभाषां वदतु, अथवा स्पृशतु।",
+  sayYesOrNo: "सम्यक् चेत् “आम्” इति, परिवर्तनीयं चेत् “न” इति वदतु।",
+  sayRepeatOrSlower: "“पुनः” अथवा “मन्दम्” इति वक्तुं शक्यते।",
+  tapToStart: "आरम्भाय स्पृशतु",
 };
 export default t;

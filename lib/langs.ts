@@ -19,9 +19,13 @@ export type LangInfo = {
   cloud: string | null;
   rtl: boolean;
   speakers: number;
+  /** Sarvam speech-to-text code (Saaras v4 covers all 23). */
+  sarvam: string;
+  /** Sarvam Bulbul has a voice for this language. */
+  sarvamTts: boolean;
 };
 
-const ROWS: Record<Lang, Omit<LangInfo, "code">> = {
+const ROWS: Record<Lang, Omit<LangInfo, "code" | "sarvam" | "sarvamTts">> = {
   hi:  { label: "हिन्दी",     english: "Hindi",     script: "Devanagari",   bcp47: "hi-IN",  voiceIn: true,  tts: "hi", cloud: "hi-IN-Standard-A", rtl: false, speakers: 528 },
   bn:  { label: "বাংলা",      english: "Bengali",   script: "Bengali",      bcp47: "bn-IN",  voiceIn: true,  tts: "bn", cloud: "bn-IN-Standard-A", rtl: false, speakers: 97 },
   mr:  { label: "मराठी",      english: "Marathi",   script: "Devanagari",   bcp47: "mr-IN",  voiceIn: true,  tts: "mr", cloud: "mr-IN-Standard-A", rtl: false, speakers: 83 },
@@ -47,8 +51,12 @@ const ROWS: Record<Lang, Omit<LangInfo, "code">> = {
   en:  { label: "English",    english: "English",   script: "Latin",        bcp47: "en-IN",  voiceIn: true,  tts: "en", cloud: "en-IN-Standard-A", rtl: false, speakers: 0 },
 };
 
-export const LANGS: LangInfo[] = LANG_CODES.map((code) => ({ code, ...ROWS[code] }));
-export const langMeta = (l: Lang): LangInfo => ({ code: l, ...ROWS[l] });
+const SARVAM_TTS = new Set<Lang>(["hi", "en", "bn", "gu", "kn", "mr", "pa", "ta", "te", "ml", "or"]);
+const sarvamCode = (l: Lang) => (l === "or" ? "od-IN" : `${l}-IN`);
+const info = (code: Lang): LangInfo => ({ code, ...ROWS[code], sarvam: sarvamCode(code), sarvamTts: SARVAM_TTS.has(code) });
+
+export const LANGS: LangInfo[] = LANG_CODES.map(info);
+export const langMeta = (l: Lang): LangInfo => info(l);
 
 /** Hospital-local order from SOLLUNGA_LANGS ("kn,ta,hi,en"); unknown codes are ignored. */
 export function topLangs(env: string | undefined): Lang[] {

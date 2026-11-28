@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "এটা এটা সংখ্যা লাহে লাহে কওক।",
   startOver: "আকৌ আৰম্ভ কৰক",
+  appName: "কওক",
+  appNameLatin: "Kowok",
+  sayLanguage: "আপোনাৰ ভাষা কওক, নাইবা স্পৰ্শ কৰক।",
+  sayYesOrNo: "ঠিক হ'লে “হয়” কওক, সলাব লাগিলে “নহয়”।",
+  sayRepeatOrSlower: "আপুনি “আকৌ” বা “লাহে লাহে” ক'ব পাৰে।",
+  tapToStart: "আৰম্ভ কৰিবলৈ স্পৰ্শ কৰক",
 };
 export default t;

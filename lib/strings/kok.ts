@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "एक-एक आंकडो सवकास सांगात.",
   startOver: "परत सुरू करात",
+  appName: "सांगात",
+  appNameLatin: "Sangat",
+  sayLanguage: "तुमची भास सांगात, वा निवडात.",
+  sayYesOrNo: "बरोबर आसल्यार “हय” म्हणात, बदलपाचें आसल्यार “ना”.",
+  sayRepeatOrSlower: "तुमी “परत” वा “सवकास” म्हणूं येता.",
+  tapToStart: "सुरू करपाक स्पर्श करात",
 };
 export default t;

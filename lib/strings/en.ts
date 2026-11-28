@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "Say it one digit at a time, slowly.",
   startOver: "Start over",
+  appName: "Sollunga",
+  appNameLatin: "tell me",
+  sayLanguage: "Say your language, or touch it.",
+  sayYesOrNo: "Say yes if it is right, or no to change it.",
+  sayRepeatOrSlower: "You can say “again” or “slower”.",
+  tapToStart: "Touch to start",
 };
 export default t;

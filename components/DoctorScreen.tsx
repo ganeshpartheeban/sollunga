@@ -5,7 +5,7 @@ import { FIELD_LABELS, langMeta } from "@/lib/i18n";
 import { DEMO_DICTATION } from "@/lib/demo";
 import { usePoll } from "./usePoll";
 import { HoldToSpeak } from "./HoldToSpeak";
-import { Big, Card, Shell } from "./ui";
+import { Big, Card, Shell, useStatus } from "./ui";
 
 const EN = { hold: "Hold to speak", listening: "Listening…", typeHint: "or dictate here with Wispr Flow", send: "Send", noSpeech: "No voice input in this browser. Dictate into the box." };
 type Draft = Omit<Prescription, "reviewDate"> & { source?: string };
@@ -19,6 +19,8 @@ export function DoctorScreen() {
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [dictation, setDictation] = useState("");
   const [busy, setBusy] = useState(false);
+  const status = useStatus();
+  const serverStt = status?.stt === "sarvam";
   const visits = useMemo(() => (data?.visits ?? []).filter((v) => v.status !== "dispensed"), [data]);
 
   const selectedId = selected ?? visits[0]?.id ?? null;
@@ -131,7 +133,7 @@ export function DoctorScreen() {
                       </div>
                     ))}
                   </div>
-                  <HoldToSpeak locale="en-IN" labels={{ ...EN, hold: "Hold to ask the patient" }} size="md" onSubmit={(r) => patch({ action: "message", from: "doctor", text: r.text })} disabled={busy} />
+                  <HoldToSpeak locale="en-IN" serverStt={serverStt} labels={{ ...EN, hold: "Hold to ask the patient" }} size="md" onSubmit={(r) => patch({ action: "message", from: "doctor", text: r.text })} disabled={busy} />
                 </Card>
               )}
 
@@ -139,7 +141,7 @@ export function DoctorScreen() {
                 <Card>
                   <h2 className="font-semibold">Outcome</h2>
                   <p className="text-sm text-stone-600 mb-2">Dictate the diagnosis, medicines, advice and review. Nothing leaves this screen until you confirm.</p>
-                  <HoldToSpeak locale="en-IN" labels={{ ...EN, hold: "Hold to dictate the outcome" }} size="md" onSubmit={(r) => onDictate(r.text)} disabled={busy} />
+                  <HoldToSpeak locale="en-IN" serverStt={serverStt} labels={{ ...EN, hold: "Hold to dictate the outcome" }} size="md" onSubmit={(r) => onDictate(r.text)} disabled={busy} />
                   <button type="button" onClick={() => onDictate(DEMO_DICTATION)} className="mt-2 text-xs text-stone-500 underline">use sample dictation</button>
                   {dictation && <p className="mt-2 text-sm text-stone-600 italic">“{dictation}”</p>}
 

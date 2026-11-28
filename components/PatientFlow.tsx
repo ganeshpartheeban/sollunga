@@ -2,16 +2,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LANGS, getStrings, langMeta } from "@/lib/i18n";
 import type { FieldKey, Fields, IntakeResult, Lang, Medicine, Visit } from "@/lib/types";
-import { HoldToSpeak } from "./HoldToSpeak";
+import { command, languageFromSpeech, yesNo } from "@/lib/voicewords";
+import { AutoVoice } from "./AutoVoice";
+import { useListener, wordCount, type SpeechResult } from "./useSpeech";
 import { useSpeak } from "./useSpeak";
 import { usePoll } from "./usePoll";
-import { wordCount, type SpeechResult } from "./useSpeech";
 import { Big, Card, Shell, Spoken, useStatus } from "./ui";
 import { medicineSentence, formatDateLocal } from "@/lib/summary";
 
+// The patient screen runs hands-free: it speaks, then listens until the patient stops talking,
+// then answers. One touch arms the microphone (browsers require it); after that nothing needs
+// touching. ?kiosk=1 is the reception tablet: it greets the next patient by itself.
 type Phase = "lang" | "intake" | "followup" | "readback" | "fix" | "token" | "called" | "room" | "summary" | "done" | "staff";
 const MAX_QUESTIONS = 3;
 const SESSION_KEY = "sollunga.patient";
+const LISTENABLE: Phase[] = ["lang", "intake", "followup", "fix", "readback", "room", "summary"];
+const lastDoctor = (v: Visit | null | undefined) => (v ? [...v.messages].reverse().find((m) => m.from === "doctor") ?? null : null);
 
 export function PatientFlow() {
   const [lang, setLang] = useState<Lang>("hi");
@@ -28,17 +34,34 @@ export function PatientFlow() {
   const [notice, setNotice] = useState<string | null>(null);
   const [visitId, setVisitId] = useState<string | null>(null);
   const [demos, setDemos] = useState<{ id: string; lang: Lang; title: string; story: string }[]>([]);
+  const [kiosk, setKiosk] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const silences = useRef(0);
+  const summaryListens = useRef(0);
+  const answered = useRef<string | null>(null);
   const status = useStatus();
+  const serverStt = status?.stt === "sarvam";
+  const top = status?.topLangs ?? [];
+  const greetLangs: Lang[] = (top.length ? top : (["hi", "en"] as Lang[])).slice(0, 2);
 
   const s = getStrings(lang);
   const meta = langMeta(lang);
   const { speak, stop, speaking, unavailable: noVoiceOut } = useSpeak(lang);
+  const L = useListener({
+    lang: phase === "lang" ? "unknown" : lang,
+    locale: phase === "lang" ? "en-IN" : meta.bcp47,
+    serverStt,
+    voiceIn: phase === "lang" ? true : meta.voiceIn,
+  });
+  const canListen = (serverStt || phase === "lang" || meta.voiceIn) && L.error !== "no-recognizer" && L.error !== "not-allowed" && L.error !== "audio-capture";
   const { data: visit } = usePoll<Visit>(visitId ? `/api/visits/${visitId}` : null, 1500);
 
   // Survive a refresh on the tablet: remember language, phase and visit.
   useEffect(() => {
     const t = setTimeout(() => {
       try {
+        setKiosk(new URLSearchParams(window.location.search).has("kiosk"));
         const raw = sessionStorage.getItem(SESSION_KEY);
         if (raw) {
           const j = JSON.parse(raw) as { lang: Lang; visitId: string | null; phase: Phase };
@@ -52,15 +75,28 @@ export function PatientFlow() {
   useEffect(() => {
     try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ lang, visitId, phase })); } catch { /* ignore */ }
   }, [lang, visitId, phase]);
+  useEffect(() => { document.title = phase === "lang" ? "Sollunga" : `${s.appName} · ${s.appNameLatin}`; }, [phase, s]);
 
-  const say = useCallback((text: string) => { setNotice(text); return speak(text); }, [speak]);
+  const say = useCallback((text: string, l?: Lang) => { setNotice(text); return speak(text, { lang: l }); }, [speak]);
 
-  // ---- reception ----------------------------------------------------------
+  // ---- greeting and language ------------------------------------------------
+  const greet = useCallback(async () => {
+    setBusy(true);
+    try {
+      setNotice(getStrings(greetLangs[0]).sayLanguage);
+      for (const g of greetLangs) await speak(getStrings(g).sayLanguage, { lang: g });
+    } finally { setBusy(false); }
+  }, [greetLangs, speak]);
+
   const pickLang = (l: Lang) => {
     setLang(l);
     setPhase("intake");
-    setTimeout(() => { setNotice(getStrings(l).intro); speak(getStrings(l).intro); }, 50);
+    silences.current = 0; setFailures(0);
+    setNotice(getStrings(l).intro);
+    void speak(getStrings(l).intro, { lang: l });
   };
+  const onPick = async (l: Lang) => { const ok = await L.arm(); setArmed(ok); pickLang(l); };
+  const startShift = async () => { const ok = await L.arm(); setArmed(ok); if (ok) void greet(); };
 
   const tooShort = (r: SpeechResult, min = 3) => wordCount(r.text) < min || (r.confidence !== null && r.confidence < 0.4);
 
@@ -71,10 +107,11 @@ export function PatientFlow() {
   };
 
   const onFail = async () => {
-    const n = failures + 1;
-    setFailures(n);
+    setFailures((n) => n + 1);
     await say(s.didntCatch);
   };
+
+  const toStaff = () => { setPhase("staff"); void say(s.staffComing); };
 
   const askNext = async (missing: FieldKey[], askedSoFar: number) => {
     const next = missing[0];
@@ -162,10 +199,10 @@ export function PatientFlow() {
       lastStatus.current = visit.status;
       if (visit.status === "called" && visit.room) { setPhase("called"); say(s.goToRoom(visit.token, visit.room)); }
       if (visit.status === "in_room" && phase !== "room") setPhase("room");
-      if (visit.status === "prescribed" && visit.prescription) { setPhase("summary"); say(visit.prescription.summaryLocal || ""); }
+      if (visit.status === "prescribed" && visit.prescription) { setPhase("summary"); summaryListens.current = 0; say(visit.prescription.summaryLocal || ""); }
       if (visit.status === "dispensed") { setPhase("done"); say(s.medsReady); }
     }
-    const last = [...visit.messages].reverse().find((m) => m.from === "doctor");
+    const last = lastDoctor(visit);
     if (last && last.id !== lastMsg.current) {
       lastMsg.current = last.id;
       if (visit.status === "in_room" || visit.status === "called") say(last.translated ?? last.text);
@@ -192,50 +229,145 @@ export function PatientFlow() {
     for (const m of p.medicines) { await speak(medicineSentence(m, lang), { slow: true }); await new Promise((r) => setTimeout(r, 400)); }
   };
 
-  const startOver = () => {
+  const startOver = useCallback(() => {
     stop();
     try { sessionStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
     setVisitId(null); setFields(null); setStory(""); setStoryEn(null); setReadback(""); setQueue([]); setAsked(0); setFailures(0); setNumberFail(0); setNotice(null);
-    lastStatus.current = null; lastMsg.current = null;
+    lastStatus.current = null; lastMsg.current = null; answered.current = null; summaryListens.current = 0; silences.current = 0;
     setPhase("lang");
+  }, [stop]);
+
+  // ---- the hands-free loop ---------------------------------------------------
+  const currentPrompt = (): string | null => {
+    switch (phase) {
+      case "intake": return s.intro;
+      case "followup": return queue[0] ? s.questions[queue[0]] : null;
+      case "fix": return s.fixPrompt;
+      case "readback": return readback;
+      case "room": { const m = lastDoctor(visit); return m ? m.translated ?? m.text : null; }
+      case "summary": return s.sayRepeatOrSlower;
+      default: return null;
+    }
   };
 
-  const labels = { hold: s.hold, listening: s.listening, typeHint: s.typeHint, send: s.send, noSpeech: s.noSpeech, noVoiceIn: s.noVoiceIn };
-  const staffButton = <Big tone="light" onClick={() => { setPhase("staff"); say(s.staffComing); }}>{s.callStaff}</Big>;
+  const onSilence = () => {
+    const n = ++silences.current;
+    if (n >= 6) { if (kiosk) { startOver(); void greet(); } else { setArmed(false); setNotice(s.tapToStart); } return; }
+    if (n % 2 === 0) { if (phase === "lang") void greet(); else { const p = currentPrompt(); if (p) void say(p); else setTurn((t) => t + 1); } }
+    else setTurn((t) => t + 1);
+  };
+
+  const route = async (r: SpeechResult) => {
+    switch (phase) {
+      case "lang": { const l = languageFromSpeech(r.text, r.language); if (l) pickLang(l); else onSilence(); break; }
+      case "intake": { if (wordCount(r.text) <= 3 && command(r.text) === "staff") return toStaff(); await onIntake(r); break; }
+      case "followup": await onAnswer(r); break;
+      case "fix": await onFix(r); break;
+      case "readback": {
+        const yn = yesNo(r.text);
+        if (yn === "yes") await confirm();
+        else if (yn === "no") { setPhase("fix"); await say(s.fixPrompt); }
+        else await say(s.sayYesOrNo);
+        break;
+      }
+      case "room": { answered.current = lastDoctor(visit)?.id ?? null; await onPatientSay(r); break; }
+      case "summary": {
+        const c = command(r.text);
+        if (c === "repeat") await speak(visit?.prescription?.summaryLocal || "");
+        else if (c === "slower") await slower();
+        else if (c === "staff") toStaff();
+        else { summaryListens.current++; setTurn((t) => t + 1); }
+        break;
+      }
+    }
+  };
+
+  const doctorMsgId = lastDoctor(visit)?.id ?? null;
+  useEffect(() => {
+    if (!armed || speaking || busy || !LISTENABLE.includes(phase) || !canListen) return;
+    if (phase === "room" && (!doctorMsgId || doctorMsgId === answered.current)) return;
+    if (phase === "summary" && summaryListens.current >= 4) return;
+    let live = true;
+    (async () => {
+      const r = await L.listen("auto", { record: phase === "room", noSpeechMs: phase === "lang" ? 10000 : 7000 });
+      if (!live) return;
+      if (!r || !r.text.trim()) { onSilence(); return; }
+      silences.current = 0;
+      await route(r);
+    })();
+    return () => { live = false; L.abort(); };
+  }, [armed, speaking, busy, phase, turn, canListen, doctorMsgId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reception tablet: after a token, a staff call or the end of a visit, greet the next patient.
+  useEffect(() => {
+    if (!kiosk) return;
+    const ms = phase === "token" ? 15000 : phase === "staff" ? 30000 : phase === "done" ? 15000 : 0;
+    if (!ms) return;
+    const t = setTimeout(() => { startOver(); void greet(); }, ms);
+    return () => clearTimeout(t);
+  }, [kiosk, phase, startOver, greet]);
+
+  const onTap = async () => {
+    if (!armed) { const ok = await L.arm(); setArmed(ok); if (ok && phase === "lang") void greet(); return; }
+    if (speaking) stop();
+    else L.abort();
+    setTurn((t) => t + 1);
+  };
+
+  const voiceLabels = { listening: s.listening, thinking: s.processing, speaking: s.appName, tapToTalk: s.tapToStart, typeHint: s.typeHint, send: s.send, noVoiceIn: s.noVoiceIn };
+  const voiceProps = { state: L.state, speaking, armed, interim: L.interim, level: L.level, canListen, labels: voiceLabels, onTap, disabled: busy };
+  const staffButton = <Big tone="light" onClick={toStaff}>{s.callStaff}</Big>;
 
   // ---- render --------------------------------------------------------------
   if (phase === "lang") {
     // The hospital's own languages first (SOLLUNGA_LANGS), then all 22 scheduled languages and English by speakers.
-    const top = status?.topLangs ?? [];
     const ordered = [...top.map((c) => LANGS.find((l) => l.code === c)!).filter(Boolean), ...LANGS.filter((l) => !top.includes(l.code))];
     const demoLangs = new Set(demos.map((d) => d.lang));
+    const voiceInSet = new Set(status?.voiceIn ?? LANGS.filter((l) => l.voiceIn).map((l) => l.code));
+    const g0 = getStrings(greetLangs[0]), g1 = getStrings(greetLangs[1] ?? "en");
     return (
-      <Shell title="Patient" screen="reception tablet / phone">
+      <Shell title="Patient" screen={kiosk ? "reception tablet · hands-free" : "phone"}>
         <div className="flex flex-col gap-4 pt-4">
-          <p className="text-center text-stone-600">Touch your language · अपनी भाषा छुएँ · உங்க மொழியைத் தொடுங்க</p>
+          {kiosk && !armed ? (
+            <button type="button" onClick={startShift} className="hold-btn bg-stone-900 text-white rounded-2xl min-h-40 px-4 py-6 flex flex-col items-center justify-center gap-2 active:scale-[0.98]">
+              <span className="text-3xl font-semibold">{g0.tapToStart}</span>
+              <span className="text-xl opacity-80">{g1.tapToStart}</span>
+              <span className="text-xs opacity-60 mt-2">one touch arms the microphone for the whole shift</span>
+            </button>
+          ) : (
+            <>
+              <p className="text-center text-stone-700 text-lg">{g0.sayLanguage}</p>
+              <p className="text-center text-stone-500">{g1.sayLanguage}</p>
+              {armed && (
+                <AutoVoice state={L.state} speaking={speaking} armed={armed} interim={L.interim} level={L.level} canListen={canListen}
+                  labels={{ ...voiceLabels, speaking: "Sollunga", tapToTalk: g0.tapToStart }} onTap={onTap}
+                  onSubmit={(r) => { const l = languageFromSpeech(r.text, r.language); if (l) pickLang(l); }} />
+              )}
+            </>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {ordered.map((l, i) => (
               <button
                 key={l.code}
                 type="button"
-                onClick={() => pickLang(l.code)}
+                onClick={() => onPick(l.code)}
                 lang={l.bcp47}
                 dir={l.rtl ? "rtl" : "ltr"}
                 className={`min-h-24 rounded-2xl px-3 py-3 flex flex-col items-center justify-center gap-1 active:scale-[0.98] transition ${i < top.length ? "bg-stone-900 text-white" : "bg-white border border-stone-200/80 text-stone-900"}`}
               >
                 <span className="text-2xl font-semibold leading-tight">{l.label}</span>
-                <span className="text-xs opacity-70" dir="ltr">{l.english}{l.voiceIn ? " · 🎤" : ""}{demoLangs.has(l.code) ? " · ✎" : ""}</span>
+                <span className="text-xs opacity-70" dir="ltr">{l.english}{voiceInSet.has(l.code) ? " · 🎤" : ""}{demoLangs.has(l.code) ? " · ✎" : ""}</span>
               </button>
             ))}
           </div>
-          <p className="text-xs text-stone-500 text-center">🎤 this phone can listen in that language · ✎ has a sample story · others: type, or staff types for you</p>
+          <p className="text-xs text-stone-500 text-center">🎤 this device can listen in that language · ✎ has a sample story · others: type, or staff types for you</p>
         </div>
       </Shell>
     );
   }
 
   return (
-    <Shell title="Patient" screen={`${meta.english} · ${meta.label}`}>
+    <Shell brand={s.appName} title={s.appNameLatin} screen={`${meta.english} · ${meta.label}`}>
       <div className="flex flex-col gap-4" lang={meta.bcp47} dir={meta.rtl ? "rtl" : "ltr"}>
         {notice && (
           <Card className={`border-amber-200 bg-amber-50/60 ${speaking ? "ring-2 ring-accent/40" : ""}`}>
@@ -247,8 +379,8 @@ export function PatientFlow() {
 
         {phase === "intake" && (
           <>
-            <HoldToSpeak locale={meta.bcp47} voiceIn={meta.voiceIn} labels={labels} onSubmit={onIntake} disabled={busy} />
-            {(failures >= 2 || !meta.voiceIn) && staffButton}
+            <AutoVoice {...voiceProps} onSubmit={onIntake} />
+            {(failures >= 2 || !canListen) && staffButton}
             {demos.length > 0 && (
               <details className="text-sm text-stone-500">
                 <summary className="cursor-pointer">Sample stories (for evaluators without a key)</summary>
@@ -270,19 +402,22 @@ export function PatientFlow() {
         {phase === "followup" && (
           <>
             <p className="text-sm text-stone-500">{asked + 1} / {MAX_QUESTIONS}</p>
-            <HoldToSpeak locale={meta.bcp47} voiceIn={meta.voiceIn} labels={{ ...labels, hold: s.answerHint }} onSubmit={onAnswer} disabled={busy} />
-            {(failures >= 2 || !meta.voiceIn) && staffButton}
+            <AutoVoice {...voiceProps} onSubmit={onAnswer} />
+            {(failures >= 2 || !canListen) && staffButton}
           </>
         )}
 
         {phase === "readback" && (
-          <div className="grid grid-cols-2 gap-3">
-            <Big tone="accent" onClick={confirm} disabled={busy} className="h-20">{s.yes}</Big>
-            <Big tone="light" onClick={() => { setPhase("fix"); say(s.fixPrompt); }} disabled={busy} className="h-20">{s.fix}</Big>
-          </div>
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <Big tone="accent" onClick={confirm} disabled={busy} className="h-20">{s.yes}</Big>
+              <Big tone="light" onClick={() => { setPhase("fix"); say(s.fixPrompt); }} disabled={busy} className="h-20">{s.fix}</Big>
+            </div>
+            <AutoVoice {...voiceProps} onSubmit={route} />
+          </>
         )}
 
-        {phase === "fix" && <HoldToSpeak locale={meta.bcp47} voiceIn={meta.voiceIn} labels={labels} onSubmit={onFix} disabled={busy} />}
+        {phase === "fix" && <AutoVoice {...voiceProps} onSubmit={onFix} />}
 
         {phase === "staff" && <Big tone="light" onClick={startOver}>{s.startOver}</Big>}
 
@@ -296,6 +431,7 @@ export function PatientFlow() {
                 <Big tone="accent" onClick={enterRoom} className="mt-6 w-full">{s.imWithDoctor}</Big>
               </>
             )}
+            {kiosk && phase === "token" && <p className="mt-4 text-xs text-stone-500">next patient in a moment…</p>}
           </Card>
         )}
 
@@ -317,7 +453,7 @@ export function PatientFlow() {
                 </div>
               ))}
             </div>
-            <HoldToSpeak locale={meta.bcp47} voiceIn={meta.voiceIn} labels={{ ...labels, hold: s.answerHint }} onSubmit={onPatientSay} record disabled={busy} />
+            <AutoVoice {...voiceProps} onSubmit={(r) => { answered.current = doctorMsgId; void onPatientSay(r); }} />
           </>
         )}
 
@@ -336,6 +472,8 @@ export function PatientFlow() {
               <Big tone="accent" onClick={() => speak(visit.prescription!.summaryLocal || "")}>🔊 {s.repeat}</Big>
               <Big tone="light" onClick={slower}>{s.slower}</Big>
             </div>
+            {phase === "summary" && <p className="text-sm text-stone-500 text-center">{s.sayRepeatOrSlower}</p>}
+            {phase === "summary" && <AutoVoice {...voiceProps} onSubmit={route} />}
             <Card className="text-center">
               <p className="text-stone-500 text-sm">{s.showPharmacy}</p>
               <p className="text-5xl font-bold tabular-nums">{visit.token}</p>

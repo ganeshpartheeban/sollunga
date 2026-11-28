@@ -3,12 +3,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Lang } from "@/lib/types";
 
-export function Shell({ title, screen, children, wide }: { title: string; screen?: string; children: React.ReactNode; wide?: boolean }) {
+export function Shell({ title, screen, children, wide, brand }: { title: string; screen?: string; children: React.ReactNode; wide?: boolean; brand?: string }) {
   return (
     <div className="flex-1 flex flex-col">
       <header className="flex items-center justify-between px-4 py-3 border-b border-stone-200/70 bg-white/60 backdrop-blur sticky top-0 z-10">
         <Link href="/" className="font-semibold tracking-tight text-stone-900">
-          Sollunga <span className="text-stone-400 font-normal">·</span> <span className="text-stone-600 font-normal">{title}</span>
+          {brand ?? "Sollunga"} <span className="text-stone-400 font-normal">·</span> <span className="text-stone-600 font-normal">{title}</span>
         </Link>
         <div className="flex items-center gap-3 text-xs text-stone-500">
           {screen && <span className="hidden sm:inline uppercase tracking-wider">{screen}</span>}
@@ -20,7 +20,7 @@ export function Shell({ title, screen, children, wide }: { title: string; screen
   );
 }
 
-export type Status = { llm: string; llmFast: string; llmStrong: string; tts: string; mode: "full" | "keyless"; languages: number; voiceIn: string[]; voiceOut: string[]; topLangs: Lang[] };
+export type Status = { llm: string; llmFast: string; llmStrong: string; tts: "sarvam" | "google-cloud" | "google-free"; stt: "sarvam" | "browser"; mode: "full" | "keyless"; languages: number; voiceIn: string[]; voiceOut: string[]; topLangs: Lang[] };
 
 export function useStatus() {
   const [s, setS] = useState<Status | null>(null);

@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "ഓരോ അക്കമായി പതുക്കെ പറയൂ.",
   startOver: "വീണ്ടും തുടങ്ങൂ",
+  appName: "പറയൂ",
+  appNameLatin: "Parayoo",
+  sayLanguage: "നിങ്ങളുടെ ഭാഷ പറയൂ, അല്ലെങ്കിൽ തൊടൂ.",
+  sayYesOrNo: "ശരിയെങ്കിൽ “അതെ” എന്നും, മാറ്റണമെങ്കിൽ “അല്ല” എന്നും പറയൂ.",
+  sayRepeatOrSlower: "“ഒന്നുകൂടി” അല്ലെങ്കിൽ “പതുക്കെ” എന്ന് പറയാം.",
+  tapToStart: "തുടങ്ങാൻ തൊടൂ",
 };
 export default t;

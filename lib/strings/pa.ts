@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "ਇੱਕ-ਇੱਕ ਅੰਕ ਹੌਲੀ-ਹੌਲੀ ਬੋਲੋ।",
   startOver: "ਫੇਰ ਸ਼ੁਰੂ ਕਰੋ",
+  appName: "ਦੱਸੋ",
+  appNameLatin: "Dasso",
+  sayLanguage: "ਆਪਣੀ ਭਾਸ਼ਾ ਬੋਲੋ, ਜਾਂ ਛੂਹੋ।",
+  sayYesOrNo: "ਠੀਕ ਹੈ ਤਾਂ “ਹਾਂ” ਬੋਲੋ, ਬਦਲਣਾ ਹੈ ਤਾਂ “ਨਹੀਂ”।",
+  sayRepeatOrSlower: "ਤੁਸੀਂ “ਫੇਰ” ਜਾਂ “ਹੌਲੀ” ਬੋਲ ਸਕਦੇ ਹੋ।",
+  tapToStart: "ਸ਼ੁਰੂ ਕਰਨ ਲਈ ਛੂਹੋ",
 };
 export default t;

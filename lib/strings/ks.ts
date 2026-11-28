@@ -50,5 +50,11 @@ const t: StringTable = {
   },
   digitByDigit: "اَکھ اَکھ ہِندسہٕ آہِستہٕ وَنِو۔",
   startOver: "بیٛیہِ شُروع کَرِو",
+  appName: "وَنِو",
+  appNameLatin: "Vaniv",
+  sayLanguage: "پَنٕنۍ زَبان وَنِو، یا ژارِو۔",
+  sayYesOrNo: "ٹھیک چھُ تہٕ “آ” وَنِو، بَدلاوُن چھُ تہٕ “نہٕ”۔",
+  sayRepeatOrSlower: "تُہۍ ہیٚکِو “بیٛیہِ” یا “آہِستہٕ” وَنِتھ۔",
+  tapToStart: "شُروع کَرنہٕ خٲطرٕ لاگِو",
 };
 export default t;

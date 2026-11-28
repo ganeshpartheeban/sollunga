@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "इक-इक अंक हौले-हौले बोलो।",
   startOver: "फी शुरू करो",
+  appName: "दस्सो",
+  appNameLatin: "Dasso",
+  sayLanguage: "अपनी भाशा बोलो, जां छुओ।",
+  sayYesOrNo: "ठीक ऐ तां “हां” बोलो, बदलना ऐ तां “नेईं”।",
+  sayRepeatOrSlower: "तुस “फी” जां “हौले” बोली सकदे ओ।",
+  tapToStart: "शुरू करने आस्तै छुओ",
 };
 export default t;

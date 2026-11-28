@@ -43,4 +43,12 @@ export type StringTable = {
   startOver: string;
   /** Month names when the runtime's locale data is in the wrong script (Manipuri). */
   months?: string[];
+  /** The app name in this language ("Sollunga" is Tamil for "please tell me") and its Latin spelling. */
+  appName: string;
+  appNameLatin: string;
+  /** Hands-free prompts. */
+  sayLanguage: string;
+  sayYesOrNo: string;
+  sayRepeatOrSlower: string;
+  tapToStart: string;
 };

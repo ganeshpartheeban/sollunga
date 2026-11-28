@@ -1,9 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Lang } from "@/lib/types";
 
-// Hold-to-speak on top of the browser's speech recognition (Chrome, Edge, Android Chrome).
-// Never always-on: it listens only while the button is held. Optionally records the raw
-// audio so the doctor can replay exactly what the patient said.
+// One listener, two engines, two modes.
+//   engine "browser": the browser's own recognition (Chrome, Edge, Android Chrome), 12 Indian languages.
+//   engine "server":  the microphone is recorded and sent to /api/stt (Sarvam Saaras, all 23 languages,
+//                     Indian accents, Hinglish/Tanglish kept as spoken). Needs SARVAM_API_KEY on the server.
+//   mode "hold":  listens while the button is held.
+//   mode "auto":  listens until the patient stops talking (the recogniser's own end-of-speech, or a small
+//                 energy-based detector on the recorded path), so the screen can run hands-free.
+// Never always-on by accident: a session ends on silence, on abort, or on the maximum length.
 
 type SR = {
   lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
@@ -18,96 +24,189 @@ function getSR(): (new () => SR) | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export type SpeechResult = { text: string; confidence: number | null; audio: string | null };
-// Errors worth telling the patient about; everything else just ends the session.
-export type SpeechError = "language-not-supported" | "not-allowed" | "audio-capture" | null;
+export type SpeechResult = { text: string; confidence: number | null; audio: string | null; language?: Lang | null };
+export type SpeechError = "language-not-supported" | "not-allowed" | "audio-capture" | "no-recognizer" | null;
+export type ListenMode = "auto" | "hold";
+export type ListenerConfig = { lang: Lang | "unknown"; locale: string; serverStt: boolean; voiceIn: boolean };
+export type ListenState = "idle" | "listening" | "thinking";
+type Finish = (r: SpeechResult | null) => void;
+type Session = { stop: () => void; abort: () => void };
 
-export function useHoldToSpeak(locale: string, onFinal: (r: SpeechResult) => void, record = false) {
-  const [supported, setSupported] = useState(false);
-  const [listening, setListening] = useState(false);
+const toDataUrl = (blob: Blob) => new Promise<string | null>((resolve) => {
+  if (!blob.size || blob.size > 1_500_000) return resolve(null);
+  const fr = new FileReader();
+  fr.onload = () => resolve(typeof fr.result === "string" ? fr.result : null);
+  fr.onerror = () => resolve(null);
+  fr.readAsDataURL(blob);
+});
+
+function pickMime(): string | undefined {
+  if (typeof MediaRecorder === "undefined") return undefined;
+  return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m));
+}
+
+/** Small energy-based end-of-speech detector for the recorded path. */
+function startVad(stream: MediaStream, o: {
+  onSpeechStart: () => void; onSpeechEnd: () => void; onNoSpeech: () => void; onLevel: (v: number) => void;
+  noSpeechMs: number; maxMs: number; silenceMs: number;
+}) {
+  const ctx = new AudioContext();
+  void ctx.resume();
+  const src = ctx.createMediaStreamSource(stream);
+  const an = ctx.createAnalyser();
+  an.fftSize = 1024;
+  src.connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  const t0 = Date.now();
+  const noise: number[] = [];
+  let threshold = 0.03, speaking = false, lastVoice = 0, started = 0;
+  const stop = () => { clearInterval(tick); try { src.disconnect(); void ctx.close(); } catch { /* ignore */ } };
+  const tick = setInterval(() => {
+    an.getByteTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) { const x = (buf[i] - 128) / 128; sum += x * x; }
+    const rms = Math.sqrt(sum / buf.length);
+    o.onLevel(Math.min(1, rms * 8));
+    const now = Date.now();
+    if (now - t0 < 400) { noise.push(rms); if (noise.length === 8) { noise.sort((a, b) => a - b); threshold = Math.max(0.025, noise[4] * 3); } return; }
+    if (rms > threshold) { if (!speaking) { speaking = true; started = now; o.onSpeechStart(); } lastVoice = now; return; }
+    if (speaking && now - lastVoice > o.silenceMs) { stop(); o.onSpeechEnd(); return; }
+    if (!speaking && now - t0 > o.noSpeechMs) { stop(); o.onNoSpeech(); return; }
+    if (speaking && now - started > o.maxMs) { stop(); o.onSpeechEnd(); }
+  }, 50);
+  return { stop };
+}
+
+export function useListener(cfg: ListenerConfig) {
+  const [state, setState] = useState<ListenState>("idle");
   const [interim, setInterim] = useState("");
+  const [level, setLevel] = useState(0);
   const [error, setError] = useState<SpeechError>(null);
-  const rec = useRef<SR | null>(null);
-  const finalText = useRef("");
-  const confidences = useRef<number[]>([]);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const audioDone = useRef<Promise<string | null>>(Promise.resolve(null));
-  const cb = useRef(onFinal);
-  useEffect(() => { cb.current = onFinal; });
-  useEffect(() => { const ok = Boolean(getSR()); const t = setTimeout(() => setSupported(ok), 0); return () => clearTimeout(t); }, []);
-
-  const start = useCallback(async () => {
-    const Ctor = getSR();
-    if (!Ctor || listening) return;
-    finalText.current = "";
-    confidences.current = [];
-    setInterim("");
-    const r = new Ctor();
-    r.lang = locale;
-    r.interimResults = true;
-    r.continuous = true;
-    r.maxAlternatives = 1;
-    r.onresult = (e) => {
-      let interimStr = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const res = e.results[i];
-        const alt = res[0];
-        if (res.isFinal) { finalText.current += (finalText.current ? " " : "") + alt.transcript.trim(); confidences.current.push(alt.confidence); }
-        else interimStr += alt.transcript;
-      }
-      setInterim(interimStr);
-    };
-    r.onerror = (e) => {
-      // 'no-speech' and friends just end the session; onend delivers whatever we have.
-      if (e.error === "language-not-supported" || e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
-        setError(e.error === "service-not-allowed" ? "not-allowed" : e.error);
-      }
-    };
-    r.onend = async () => {
-      setListening(false);
-      setInterim("");
-      const audio = await audioDone.current;
-      const cs = confidences.current.filter((c) => c > 0);
-      const confidence = cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : null;
-      cb.current({ text: finalText.current.trim(), confidence, audio });
-      rec.current = null;
-    };
-    rec.current = r;
-    if (record && navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined") {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mr = new MediaRecorder(stream);
-        const chunks: Blob[] = [];
-        mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-        audioDone.current = new Promise((resolve) => {
-          mr.onstop = () => {
-            stream.getTracks().forEach((t) => t.stop());
-            const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
-            if (!blob.size || blob.size > 1_500_000) return resolve(null);
-            const fr = new FileReader();
-            fr.onload = () => resolve(typeof fr.result === "string" ? fr.result : null);
-            fr.onerror = () => resolve(null);
-            fr.readAsDataURL(blob);
-          };
-        });
-        mr.start();
-        recorder.current = mr;
-      } catch { audioDone.current = Promise.resolve(null); }
-    } else {
-      audioDone.current = Promise.resolve(null);
-    }
-    try { r.start(); setListening(true); } catch { setListening(false); }
-  }, [locale, listening, record]);
-
-  const stop = useCallback(() => {
-    try { if (recorder.current?.state === "recording") recorder.current.stop(); } catch { /* ignore */ }
-    recorder.current = null;
-    try { rec.current?.stop(); } catch { /* ignore */ }
+  const [supported, setSupported] = useState(false);
+  const cfgRef = useRef(cfg);
+  useEffect(() => { cfgRef.current = cfg; });
+  const session = useRef<Session | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setSupported(Boolean(getSR()) || Boolean(navigator.mediaDevices?.getUserMedia)), 0);
+    return () => clearTimeout(t);
   }, []);
 
-  useEffect(() => () => { try { rec.current?.abort(); } catch { /* ignore */ } }, []);
+  const getStream = useCallback(async () => {
+    if (stream.current?.active) return stream.current;
+    stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+    return stream.current;
+  }, []);
 
-  return { supported, listening, interim, error, start, stop };
+  /** Ask for the microphone once; needs a user gesture the first time. */
+  const arm = useCallback(async () => {
+    try { await getStream(); setError(null); return true; } catch { setError("not-allowed"); return false; }
+  }, [getStream]);
+
+  const listen = useCallback((mode: ListenMode, opts: { record?: boolean; maxMs?: number; noSpeechMs?: number } = {}): Promise<SpeechResult | null> => {
+    session.current?.abort();
+    const c = cfgRef.current;
+    const Ctor = getSR();
+    if (!c.serverStt && (!Ctor || !c.voiceIn)) { setError(!Ctor ? "no-recognizer" : "language-not-supported"); return Promise.resolve(null); }
+    setInterim(""); setLevel(0); setState("listening");
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish: Finish = (r) => { if (settled) return; settled = true; session.current = null; setState("idle"); setInterim(""); setLevel(0); resolve(r); };
+
+      if (c.serverStt) {
+        // ---- recorded path → /api/stt
+        let aborted = false, hadSpeech = mode === "hold";
+        getStream().then((s) => {
+          if (aborted) return finish(null);
+          const mime = pickMime();
+          let mr: MediaRecorder;
+          try { mr = new MediaRecorder(s, mime ? { mimeType: mime } : undefined); } catch { setError("audio-capture"); return finish(null); }
+          const chunks: Blob[] = [];
+          mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+          const stopRec = () => { try { if (mr.state === "recording") mr.stop(); } catch { /* ignore */ } };
+          const vad = mode === "auto" ? startVad(s, {
+            onSpeechStart: () => { hadSpeech = true; },
+            onSpeechEnd: stopRec, onNoSpeech: stopRec, onLevel: setLevel,
+            noSpeechMs: opts.noSpeechMs ?? 7000, maxMs: opts.maxMs ?? 25000, silenceMs: 1200,
+          }) : null;
+          mr.onstop = async () => {
+            vad?.stop();
+            if (aborted) return finish(null);
+            if (!hadSpeech || !chunks.length) return finish(null);
+            setState("thinking");
+            const blob = new Blob(chunks, { type: mr.mimeType || mime || "audio/webm" });
+            const ext = /mp4/.test(blob.type) ? "m4a" : /ogg/.test(blob.type) ? "ogg" : "webm";
+            const fd = new FormData();
+            fd.append("file", blob, `speech.${ext}`);
+            fd.append("lang", String(c.lang));
+            try {
+              const res = await fetch("/api/stt", { method: "POST", body: fd });
+              if (!res.ok) throw new Error(String(res.status));
+              const j = (await res.json()) as { text?: string; confidence?: number | null; language?: Lang | null };
+              finish({ text: (j.text ?? "").trim(), confidence: j.confidence ?? null, audio: opts.record ? await toDataUrl(blob) : null, language: j.language ?? null });
+            } catch { finish(null); }
+          };
+          session.current = { stop: stopRec, abort: () => { aborted = true; vad?.stop(); stopRec(); finish(null); } };
+          mr.start(250);
+        }).catch(() => { setError("not-allowed"); finish(null); });
+        return;
+      }
+
+      // ---- browser recognition path
+      const r = new Ctor!();
+      r.lang = c.locale;
+      r.interimResults = true;
+      r.continuous = mode === "hold";
+      r.maxAlternatives = 1;
+      let finalText = "", errored: string | null = null;
+      const confs: number[] = [];
+      r.onresult = (e) => {
+        let interimStr = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const res = e.results[i], alt = res[0];
+          if (res.isFinal) { finalText += (finalText ? " " : "") + alt.transcript.trim(); confs.push(alt.confidence); }
+          else interimStr += alt.transcript;
+        }
+        setInterim(interimStr);
+      };
+      r.onerror = (e) => {
+        errored = e.error;
+        if (e.error === "language-not-supported" || e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
+          setError(e.error === "service-not-allowed" ? "not-allowed" : e.error);
+        }
+      };
+      // Optional raw recording so the doctor can replay exactly what was said.
+      let rec: { stop: () => Promise<string | null>; discard: () => void } | null = null;
+      const recReady = opts.record && typeof navigator.mediaDevices?.getUserMedia === "function" && typeof MediaRecorder !== "undefined"
+        ? getStream().then((s) => {
+          const mr = new MediaRecorder(s);
+          const chunks: Blob[] = [];
+          mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+          const done = new Promise<string | null>((res) => { mr.onstop = () => res(toDataUrl(new Blob(chunks, { type: mr.mimeType || "audio/webm" }))); });
+          mr.start();
+          rec = { stop: () => { try { mr.stop(); } catch { /* ignore */ } return done; }, discard: () => { try { mr.stop(); } catch { /* ignore */ } } };
+        }).catch(() => { /* no recording, still listen */ })
+        : Promise.resolve();
+      r.onend = async () => {
+        await recReady;
+        const audio = rec ? await rec.stop() : null;
+        if (!finalText && errored && errored !== "no-speech" && errored !== "aborted") return finish(null);
+        const cs = confs.filter((x) => x > 0);
+        finish({ text: finalText.trim(), confidence: cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : null, audio });
+      };
+      session.current = {
+        stop: () => { try { r.stop(); } catch { /* ignore */ } },
+        abort: () => { try { r.abort(); } catch { /* ignore */ } rec?.discard(); finish(null); },
+      };
+      try { r.start(); } catch { finish(null); }
+    });
+  }, [getStream]);
+
+  const stop = useCallback(() => session.current?.stop(), []);
+  const abort = useCallback(() => session.current?.abort(), []);
+  useEffect(() => () => { session.current?.abort(); stream.current?.getTracks().forEach((t) => t.stop()); }, []);
+
+  return { state, interim, level, error, supported, arm, listen, stop, abort };
 }
 
 export function wordCount(s: string) {

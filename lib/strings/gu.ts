@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "એક-એક આંકડો ધીમે કહો.",
   startOver: "ફરી શરૂ કરો",
+  appName: "કહો",
+  appNameLatin: "Kaho",
+  sayLanguage: "તમારી ભાષા કહો, અથવા દબાવો.",
+  sayYesOrNo: "બરાબર હોય તો “હા” કહો, બદલવું હોય તો “ના”.",
+  sayRepeatOrSlower: "તમે “ફરી” અથવા “ધીમે” કહી શકો છો.",
+  tapToStart: "શરૂ કરવા દબાવો",
 };
 export default t;

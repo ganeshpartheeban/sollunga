@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "ఒక్కో అంకె నెమ్మదిగా చెప్పండి.",
   startOver: "మళ్ళీ మొదలు పెట్టండి",
+  appName: "చెప్పండి",
+  appNameLatin: "Cheppandi",
+  sayLanguage: "మీ భాష చెప్పండి, లేదా తాకండి.",
+  sayYesOrNo: "సరైతే “అవును” అని, మార్చాలంటే “కాదు” అని చెప్పండి.",
+  sayRepeatOrSlower: "“మళ్ళీ” లేదా “నెమ్మదిగా” అని చెప్పవచ్చు.",
+  tapToStart: "మొదలు పెట్టడానికి తాకండి",
 };
 export default t;

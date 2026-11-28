@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "এক-একটা সংখ্যা আস্তে আস্তে বলুন।",
   startOver: "আবার শুরু করুন",
+  appName: "বলুন",
+  appNameLatin: "Bolun",
+  sayLanguage: "আপনার ভাষা বলুন, অথবা ছুঁয়ে দিন।",
+  sayYesOrNo: "ঠিক থাকলে “হ্যাঁ” বলুন, বদলাতে হলে “না”।",
+  sayRepeatOrSlower: "আপনি “আবার” বা “আস্তে” বলতে পারেন।",
+  tapToStart: "শুরু করতে ছুঁয়ে দিন",
 };
 export default t;

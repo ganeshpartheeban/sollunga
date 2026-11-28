@@ -50,5 +50,11 @@ const t: StringTable = {
   },
   digitByDigit: "ᱢᱤᱫ ᱢᱤᱫ ᱮᱞ ᱫᱷᱤᱨᱮ ᱛᱮ ᱢᱮᱱ ᱢᱮ᱾",
   startOver: "ᱫᱚᱦᱲᱟ ᱮᱛᱚᱦᱚᱵ ᱢᱮ",
+  appName: "ᱢᱮᱱ ᱢᱮ",
+  appNameLatin: "Men me",
+  sayLanguage: "ᱟᱢᱟᱜ ᱯᱟᱹᱨᱥᱤ ᱢᱮᱱ ᱢᱮ, ᱟᱨ ᱵᱟᱝ ᱵᱟᱪᱷᱟᱣ ᱢᱮ᱾",
+  sayYesOrNo: "ᱴᱷᱤᱠ ᱢᱮᱱᱟᱜ ᱠᱷᱟᱱ “ᱦᱮᱸ” ᱢᱮᱱ ᱢᱮ, ᱵᱚᱫᱚᱞ ᱞᱟᱹᱠᱛᱤ ᱠᱷᱟᱱ “ᱵᱟᱝ”᱾",
+  sayRepeatOrSlower: "ᱟᱢ “ᱫᱚᱦᱲᱟ” ᱟᱨ ᱵᱟᱝ “ᱫᱷᱤᱨᱮ” ᱢᱮᱱ ᱫᱟᱲᱮᱭᱟᱜ-ᱟ᱾",
+  tapToStart: "ᱮᱛᱚᱦᱚᱵ ᱞᱟᱹᱜᱤᱫ ᱡᱚᱴᱮᱫ ᱢᱮ",
 };
 export default t;

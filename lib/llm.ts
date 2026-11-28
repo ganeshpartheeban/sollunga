@@ -26,7 +26,7 @@ export async function llmIntake(input: {
   const L = langForPrompt(input.lang);
   const s = getStrings(input.lang);
   const system = `You fill a hospital registration form from what a patient said at the reception desk.
-The patient speaks ${L}, often mixed with English medical words (sugar, BP, tablet, injection) and numbers in either language. Expect that; do not be confused by it.
+The patient speaks . The transcript may be in that script, in Latin letters (Hinglish, Tanglish: "mera naam Ramesh hai, teen din se bukhar"), or a mix with English medical words (sugar, BP, tablet, injection) and numbers in either language. Treat romanized text as the same language. Expect all of that; do not be confused by it.
 Rules:
 - Fill only what the patient actually said. Use null for anything not said. Never guess.
 - Transliterate the name into Latin letters as the patient says it. Never translate a name.
@@ -64,7 +64,7 @@ export async function llmTranslate(text: string, from: Lang, to: Lang): Promise<
     model: FAST(),
     max_tokens: 1024,
     output_config: { effort: "low" },
-    system: `Translate the message from ${langForPrompt(from)} to ${langForPrompt(to)} for a doctor-patient conversation. Keep medical words, medicine names and numbers exactly. Plain spoken register. Output only the translation.`,
+    system: `Translate the message from ${langForPrompt(from)} to ${langForPrompt(to)} for a doctor-patient conversation. The source may be romanized or code-mixed with English; translate the meaning. Keep medical words, medicine names and numbers exactly. Plain spoken register. Output only the translation.`,
     messages: [{ role: "user", content: text }],
   });
   const block = res.content.find((b) => b.type === "text");

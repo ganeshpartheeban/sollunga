@@ -39,8 +39,8 @@ export function ReceptionScreen() {
           <p className="text-sm text-stone-600">Patient on their own phone</p>
           {qr && // eslint-disable-next-line @next/next/no-img-element
           <img src={qr} alt="QR code to the patient screen" className="mx-auto mt-2 rounded-lg" width={220} height={220} />}
-          <a href="/patient" className="block mt-3 text-accent underline">Start on this tablet</a>
-          <p className="text-xs text-stone-500 mt-3">Hold to speak in any of the 22 scheduled Indian languages or English. Staff can type for the patient in the box below the mic.</p>
+          <a href="/patient?kiosk=1" className="block mt-3 text-accent underline">Start hands-free on this tablet</a>
+          <p className="text-xs text-stone-500 mt-3">The tablet speaks and listens by itself in any of the 22 scheduled languages or English: one touch starts the shift, then every patient just talks. Staff can still type for a patient in the box under the mic.</p>
         </Card>
       </div>
     </Shell>

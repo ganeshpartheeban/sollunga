@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "هڪ هڪ انگ آهستي آهستي چئو.",
   startOver: "وري شروع ڪريو",
+  appName: "ٻڌايو",
+  appNameLatin: "Budhayo",
+  sayLanguage: "پنهنجي ٻولي چئو، يا ڇهو.",
+  sayYesOrNo: "صحيح آهي ته “ها” چئو، بدلائڻو آهي ته “نه”.",
+  sayRepeatOrSlower: "توهان “وري” يا “آهستي” چئي سگهو ٿا.",
+  tapToStart: "شروع ڪرڻ لاءِ ڇهو",
 };
 export default t;

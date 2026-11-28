@@ -49,5 +49,11 @@ const t: StringTable = {
   },
   digitByDigit: "ଗୋଟିଏ ଗୋଟିଏ ଅଙ୍କ ଧୀରେ କୁହନ୍ତୁ।",
   startOver: "ପୁଣି ଆରମ୍ଭ କରନ୍ତୁ",
+  appName: "କୁହନ୍ତୁ",
+  appNameLatin: "Kuhantu",
+  sayLanguage: "ଆପଣଙ୍କ ଭାଷା କୁହନ୍ତୁ, କିମ୍ବା ଛୁଅନ୍ତୁ।",
+  sayYesOrNo: "ଠିକ୍ ଥିଲେ “ହଁ” କୁହନ୍ତୁ, ବଦଳାଇବାକୁ ହେଲେ “ନା”।",
+  sayRepeatOrSlower: "ଆପଣ “ପୁଣି” କିମ୍ବା “ଧୀରେ” କହିପାରିବେ।",
+  tapToStart: "ଆରମ୍ଭ କରିବାକୁ ଛୁଅନ୍ତୁ",
 };
 export default t;

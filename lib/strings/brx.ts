@@ -50,5 +50,11 @@ const t: StringTable = {
   },
   digitByDigit: "मोनसे मोनसे अनजिमाखौ लासै बुं।",
   startOver: "फिन जागाय",
+  appName: "बुं",
+  appNameLatin: "Bung",
+  sayLanguage: "नोंनि राव बुं, एबा सु।",
+  sayYesOrNo: "गेबें जायोब्ला “नंगौ” बुं, सोलायनांगौब्ला “नङा”।",
+  sayRepeatOrSlower: "नों “फिन” एबा “लासै” बुंनो हायो।",
+  tapToStart: "जागायनो सु",
 };
 export default t;
