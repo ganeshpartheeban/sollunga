@@ -16,6 +16,9 @@ export function findRedFlags(text: string): RedFlag[] {
     const m = text.match(p.re);
     if (m) {
       const i = m.index ?? 0;
+      // "no chest pain" / "வலிப்பு இல்ல" / "दौरा नहीं" is not a flag.
+      const before = text.slice(Math.max(0, i - 12), i), after = text.slice(i + m[0].length, i + m[0].length + 12);
+      if (/(^|\s)(no|not|never|without|नहीं)\s*$/i.test(before) || /^\s*(இல்ல|இல்லை|நஹி|नहीं|not)/i.test(after)) continue;
       // Expand to word boundaries so Tamil and Hindi letters are never cut mid-character.
       let a = Math.max(0, i - 25); while (a > 0 && !/\s/.test(text[a - 1])) a--;
       let b = Math.min(text.length, i + m[0].length + 25); while (b < text.length && !/\s/.test(text[b])) b++;
