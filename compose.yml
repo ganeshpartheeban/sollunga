@@ -1,0 +1,10 @@
+services:
+  sollunga:
+    build: .
+    ports:
+      - "3000:3000"
+    # Optional keys. The app runs fully without a .env file (keyless mode).
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
