@@ -2,6 +2,8 @@
   "name": "sollunga",
   "version": "0.1.0",
   "private": true,
+  "description": "Sollunga: a voice-first hospital visit for patients who do not speak the staff language. 22 scheduled Indian languages + English, keyless by default.",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,7 +12,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
-    "google-tts-api": "^2.0.2",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.3.0",

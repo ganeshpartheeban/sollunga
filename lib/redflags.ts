@@ -98,22 +98,26 @@ const PATTERNS: { label: string; re: RegExp }[] = [
 
 // Negation right before (English, Hindi) or right after (most Indian languages) the words.
 const NEG_BEFORE = /(^|\s)(no|not|never|without|नहीं|कोई)\s*$/i;
-const NEG_AFTER = /^\s*(not|இல்ல|இல்லை|नहीं|नहि|नाही|छैन|లేదు|ఇల్ల|ಇಲ್ಲ|ഇല്ല|નથી|নেই|নাই|না|ਨਹੀਂ|نہیں|ناهي|ନାହିଁ)/i;
+// Indian languages put the negation at the end of the clause right after the words.
+const NEG_AFTER = /^\s*(இல்ல|இல்லை|नहीं|नहि|नाही|छैन|లేదు|ఇల్ల|ಇಲ್ಲ|ഇല്ല|નથી|নেই|নাই|না|ਨਹੀਂ|نہیں|ناهي|ନାହିଁ)/i;
+// English "not" only negates when it ends the thought: "chest pain not stopping" is still a flag.
+const NEG_AFTER_EN = /^\s*not(?=\s*(?:[.,!?;]|at all|any ?more|anymore|now|today|$))/i;
 
 export function findRedFlags(text: string): RedFlag[] {
   const out: RedFlag[] = [];
   for (const p of PATTERNS) {
-    const m = text.match(p.re);
-    if (m) {
+    // Every mention is checked: "no chest pain yesterday, but chest pain again today" is a flag.
+    for (const m of text.matchAll(new RegExp(p.re.source, "gi"))) {
       const i = m.index ?? 0;
       // "no chest pain" / "வலிப்பு இல்ல" / "दौरा नहीं" is not a flag.
-      const before = text.slice(Math.max(0, i - 12), i), after = text.slice(i + m[0].length, i + m[0].length + 12);
-      if (NEG_BEFORE.test(before) || NEG_AFTER.test(after)) continue;
+      const before = text.slice(Math.max(0, i - 12), i), after = text.slice(i + m[0].length, i + m[0].length + 40);
+      if (NEG_BEFORE.test(before) || NEG_AFTER.test(after) || NEG_AFTER_EN.test(after)) continue;
       // Expand to word boundaries so Indic letters are never cut mid-character.
       let a = Math.max(0, i - 25); while (a > 0 && !/\s/.test(text[a - 1])) a--;
       let b = Math.min(text.length, i + m[0].length + 25); while (b < text.length && !/\s/.test(text[b])) b++;
       const quote = text.slice(a, b).trim();
       out.push({ label: p.label, quote: (a > 0 ? "…" : "") + quote + (b < text.length ? "…" : "") });
+      break;
     }
   }
   return out;

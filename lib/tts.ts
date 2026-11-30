@@ -1,11 +1,11 @@
-import { getAllAudioBase64 } from "google-tts-api";
+import { googleFreeTts } from "./googlefree";
 import { langMeta } from "./langs";
 import type { Lang } from "./types";
 
 // Spoken output for the patient, best available first:
 //   1. Sarvam Bulbul (SARVAM_API_KEY) – natural Indian voices, reads code-mixed text, 11 languages
 //   2. Google Cloud Text-to-Speech (GOOGLE_TTS_API_KEY) – 11 languages
-//   3. the public Google Translate voice through google-tts-api – no key, 12 languages, robotic
+//   3. the public Google Translate voice, called directly – no key, 12 languages, robotic
 // Languages with no server voice fall back to the browser's own voice, then to the text on
 // screen (staff can read it).
 
@@ -57,9 +57,9 @@ export async function synthesize(text: string, lang: Lang, slow = false): Promis
     const j = (await r.json()) as { audios: string[] };
     buf = Buffer.concat(j.audios.map((a) => Buffer.from(a, "base64")));
   } else if (p === "google-cloud") {
-    const r = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${process.env.GOOGLE_TTS_API_KEY}`, {
+    const r = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "x-goog-api-key": process.env.GOOGLE_TTS_API_KEY! },
       body: JSON.stringify({
         input: { text },
         voice: { languageCode: m.bcp47, name: m.cloud },
@@ -70,8 +70,7 @@ export async function synthesize(text: string, lang: Lang, slow = false): Promis
     const j = (await r.json()) as { audioContent: string };
     buf = Buffer.from(j.audioContent, "base64");
   } else {
-    const parts = await getAllAudioBase64(text, { lang: m.tts!, slow, host: "https://translate.google.com", timeout: 10000 });
-    buf = Buffer.concat(parts.map((x) => Buffer.from(x.base64, "base64")));
+    buf = await googleFreeTts(text, m.tts!, slow);
   }
   if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value as string);
   cache.set(key, buf);

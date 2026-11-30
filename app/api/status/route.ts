@@ -18,5 +18,7 @@ export async function GET() {
     voiceIn: LANGS.filter((l) => stt === "sarvam" || l.voiceIn).map((l) => l.code),
     voiceOut: LANGS.filter((l) => canSpeak(l.code)).map((l) => l.code),
     topLangs: topLangs(process.env.SOLLUNGA_LANGS),
+    // Where phones should open the patient screen (an https address), if the hospital set one.
+    publicUrl: process.env.SOLLUNGA_PUBLIC_URL?.replace(/\/$/, "") || null,
   });
 }

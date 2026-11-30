@@ -51,4 +51,7 @@ export type StringTable = {
   sayYesOrNo: string;
   sayRepeatOrSlower: string;
   tapToStart: string;
+  // Kiosk only, optional: tables without them fall back to English (icons carry the meaning).
+  moreTime?: string;
+  noted?: string;
 };

@@ -55,5 +55,7 @@ const t: StringTable = {
   sayYesOrNo: "ശരിയെങ്കിൽ “അതെ” എന്നും, മാറ്റണമെങ്കിൽ “അല്ല” എന്നും പറയൂ.",
   sayRepeatOrSlower: "“ഒന്നുകൂടി” അല്ലെങ്കിൽ “പതുക്കെ” എന്ന് പറയാം.",
   tapToStart: "തുടങ്ങാൻ തൊടൂ",
+  moreTime: "കൂടുതൽ സമയം",
+  noted: "ടോക്കൺ കുറിച്ചു",
 };
 export default t;

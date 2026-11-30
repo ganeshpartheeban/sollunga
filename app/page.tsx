@@ -10,11 +10,11 @@ const screens = [
 ];
 
 const steps = [
-  ["Says his language", "The tablet greets him and listens. He says “Tamil”, and from then on it talks to him in Tamil: name, age, what's troubling him. He just talks; mixed English words are fine."],
+  ["Says their language", "The tablet greets the patient and listens. They say “Tamil”, and from then on it talks to them in Tamil: name, age, what's troubling them. They just talk; mixed English words are fine."],
   ["Hears it back", "One sentence: “Murugan, 34, stomach pain three days, sugar patient, correct?” Only after yes does a token exist."],
-  ["Doctor reads first", "The card shows the fields in English, his words in English, and the Tamil underneath. Chest pain or breathlessness puts a red banner on reception, quoting him."],
+  ["Doctor reads first", "The card shows the fields in English, the patient's words in English, and the Tamil underneath. Chest pain or breathlessness puts a red banner on reception, quoting the patient."],
   ["Doctor dictates", "“Gastritis, pantoprazole 40 mg once a day before breakfast for seven days, review in a week.” It becomes a form. The doctor edits and confirms."],
-  ["He hears the plan", "His phone speaks the prescription in Tamil, one card per medicine with sun and moon icons, and a repeat button. The pharmacy sees the same prescription."],
+  ["They hear the plan", "The patient's phone speaks the prescription in Tamil, one card per medicine with sun and moon icons, and a repeat button. The pharmacy sees the same prescription."],
 ];
 
 export default function Home() {
@@ -29,13 +29,19 @@ export default function Home() {
         </div>
         <h1 className="mt-8 text-4xl sm:text-5xl font-bold tracking-tight text-stone-900">Tell your story once.</h1>
         <p className="mt-4 text-lg text-stone-700 max-w-2xl">
-          A hands-free hospital visit for the patient who can&apos;t read the English form. She speaks her own language at reception,
-          the doctor reads it in English before she walks in, and she leaves hearing her prescription in that language.
+          A hands-free hospital visit for the patient who can&apos;t read the English form. They speak their own language at reception,
+          the doctor reads it in English before they walk in, and they leave hearing their prescription in that language.
           The doctor decides everything. The app never suggests a diagnosis or a medicine.
         </p>
+        <p className="mt-3 inline-flex flex-wrap gap-2 text-sm">
+          <span className="rounded-full bg-white border border-stone-200 px-3 py-1">Text in all 22 scheduled languages + English</span>
+          <span className="rounded-full bg-white border border-stone-200 px-3 py-1">Voice in and out in {voice.length} of them with no key, all 23 with a Sarvam key</span>
+        </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href="/patient" className="rounded-2xl bg-accent text-white px-5 py-3 font-semibold">Start as a patient</Link>
-          <Link href="/doctor" className="rounded-2xl bg-stone-900 text-white px-5 py-3 font-semibold">Open the doctor screen</Link>
+          <Link href="/patient" className="rounded-2xl bg-accent text-white px-5 py-3 font-semibold min-h-12 inline-flex items-center">Start as a patient</Link>
+          <Link href="/doctor" className="rounded-2xl bg-stone-900 text-white px-5 py-3 font-semibold min-h-12 inline-flex items-center">Open the doctor screen</Link>
+          <Link href="/reception" className="rounded-2xl bg-white border border-stone-300 text-stone-900 px-5 py-3 font-semibold min-h-12 inline-flex items-center">Reception board</Link>
+          <Link href="/pharmacy" className="rounded-2xl bg-white border border-stone-300 text-stone-900 px-5 py-3 font-semibold min-h-12 inline-flex items-center">Pharmacy</Link>
         </div>
       </header>
 
@@ -80,7 +86,7 @@ export default function Home() {
       <section className="max-w-4xl mx-auto px-4 py-6">
         <h2 className="text-xl font-semibold">How to try it in two minutes</h2>
         <ul className="mt-3 text-stone-700 list-disc pl-5 space-y-1">
-          <li>Open <Link href="/patient" className="underline">/patient</Link> in Chrome, tap a language, hold the button and speak. Or expand “Sample stories” and tap one (Tamil, Hindi, Kannada, Bengali, Telugu).</li>
+          <li>Open <Link href="/patient" className="underline">/patient</Link> in Chrome, tap a language and talk when it says it is listening. Or expand “Sample stories” and tap one (Tamil, Hindi, Kannada, Bengali, Telugu).</li>
           <li>Open <Link href="/doctor" className="underline">/doctor</Link> in another tab. Call the token in, ask a question, dictate the outcome (or use the sample dictation), confirm.</li>
           <li>Back on the patient tab, listen. Then open <Link href="/pharmacy" className="underline">/pharmacy</Link> and tap Dispensed.</li>
         </ul>
@@ -97,7 +103,8 @@ export default function Home() {
           <li>Keyless, speech recognition is the browser&apos;s: twelve languages, and accents and a loud hall hurt. With a Sarvam key it runs on an Indian-accent engine in all 23, keeping Hinglish and Tanglish as spoken. Either way every step reads back before anything is stored.</li>
           <li>The free voice is Google Translate&apos;s and sounds robotic, Tamil especially. A Sarvam or Google Cloud key swaps in natural voices.</li>
           <li>The patient-screen text in each language was written by the language model and awaits native-speaker review. Tamil and Hindi have been read by the team.</li>
-          <li>The record lives in memory for the demo. A real deployment needs a database, logins per role and audit logs.</li>
+          <li>The record lives in memory for the demo and is wiped when the container restarts. There are no logins: anyone who can reach the staff screens can read them. A real deployment needs a database, logins per role and audit logs, so never enter real patient data on a public instance.</li>
+          <li>Keyless, the spoken sentences go to Google&apos;s free translate voice and the browser&apos;s recogniser (Google) to be heard; with keys, audio goes to Sarvam and text to Anthropic. A hospital must decide whether that is acceptable or run its own engines.</li>
           <li>Nothing here is medical advice. The doctor&apos;s confirm is the only thing that creates a prescription.</li>
         </ul>
       </section>

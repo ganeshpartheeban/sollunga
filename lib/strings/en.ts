@@ -55,5 +55,7 @@ const t: StringTable = {
   sayYesOrNo: "Say yes if it is right, or no to change it.",
   sayRepeatOrSlower: "You can say “again” or “slower”.",
   tapToStart: "Touch to start",
+  moreTime: "More time",
+  noted: "I have my token",
 };
 export default t;

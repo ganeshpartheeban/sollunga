@@ -1,10 +1,32 @@
 @import "tailwindcss";
 
+/* Ol Chiki (Santali) and Meetei Mayek (Manipuri) are missing from many system font sets.
+   Self-hosted so they work on hospital wifi with no internet; the files are a few KB and
+   download only when those scripts appear on screen (unicode-range). */
+@font-face {
+  font-family: "Noto Sans Ol Chiki";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/NotoSansOlChiki.woff2") format("woff2");
+  unicode-range: U+1C50-1C7F, U+20B9;
+}
+@font-face {
+  font-family: "Noto Sans Meetei Mayek";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/NotoSansMeeteiMayek.woff2") format("woff2");
+  unicode-range: U+200C-200D, U+25CC, U+AAE0-AAF6, U+ABC0-ABFF;
+}
+
 :root {
   --background: #fbf7f1;
   --foreground: #1c1917;
   --accent: #b45309;
   --accent-soft: #fde68a;
+  /* Light only, on purpose: a bright hall, a shared tablet, and no forced-dark surprises. */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -26,3 +48,15 @@ button { touch-action: manipulation; }
 .hold-btn { user-select: none; -webkit-user-select: none; }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(180,83,9,.45);} 100% { box-shadow: 0 0 0 28px rgba(180,83,9,0);} }
 .listening { animation: pulse-ring 1.1s ease-out infinite; }
+@keyframes shrink { from { width: 100%; } to { width: 0%; } }
+.countdown { animation: shrink linear forwards; }
+
+/* Keyboard users and switch-access users get one strong, consistent focus ring everywhere. */
+:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+
+/* A still signal instead of the pulse for people who turn animation off. */
+@media (prefers-reduced-motion: reduce) {
+  .listening { animation: none; outline: 4px solid #b45309; outline-offset: 3px; }
+  .countdown { animation: none; width: 100%; }
+  * { transition-duration: 0.01ms !important; }
+}

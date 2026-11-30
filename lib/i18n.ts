@@ -4,7 +4,9 @@ import { TABLES, type StringTable } from "./strings";
 export { LANGS, langMeta, langForPrompt, topLangs, type LangInfo } from "./langs";
 
 // Patient-facing strings with the placeholders turned into functions.
-export type Strings = Omit<StringTable, "tokenIs" | "goToRoom" | "days" | "returnOn"> & {
+export type Strings = Omit<StringTable, "tokenIs" | "goToRoom" | "days" | "returnOn" | "moreTime" | "noted"> & {
+  moreTime: string;
+  noted: string;
   tokenIs: (n: number) => string;
   goToRoom: (t: number, r: number) => string;
   days: (n: number) => string;
@@ -17,6 +19,8 @@ const fill = (tpl: string, v: Record<string, string | number>) => tpl.replace(/\
 export function toStrings(t: StringTable): Strings {
   return {
     ...t,
+    moreTime: t.moreTime ?? TABLES.en.moreTime ?? "More time",
+    noted: t.noted ?? TABLES.en.noted ?? "I have my token",
     anyFood: "",
     tokenIs: (n) => fill(t.tokenIs, { n }),
     goToRoom: (tok, r) => fill(t.goToRoom, { t: tok, r }),

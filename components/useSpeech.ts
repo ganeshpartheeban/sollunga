@@ -23,6 +23,7 @@ function getSR(): (new () => SR) | null {
   const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
+const hasMic = () => typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
 
 export type SpeechResult = { text: string; confidence: number | null; audio: string | null; language?: Lang | null };
 export type SpeechError = "language-not-supported" | "not-allowed" | "audio-capture" | "no-recognizer" | null;
@@ -59,8 +60,14 @@ function startVad(stream: MediaStream, o: {
   const buf = new Uint8Array(an.fftSize);
   const t0 = Date.now();
   const noise: number[] = [];
-  let threshold = 0.03, speaking = false, lastVoice = 0, started = 0;
-  const stop = () => { clearInterval(tick); try { src.disconnect(); void ctx.close(); } catch { /* ignore */ } };
+  let threshold = 0.03, speaking = false, lastVoice = 0, closed = false;
+  const stop = () => {
+    if (closed) return;
+    closed = true;
+    clearInterval(tick);
+    try { src.disconnect(); } catch { /* ignore */ }
+    ctx.close().catch(() => {});
+  };
   const tick = setInterval(() => {
     an.getByteTimeDomainData(buf);
     let sum = 0;
@@ -68,11 +75,17 @@ function startVad(stream: MediaStream, o: {
     const rms = Math.sqrt(sum / buf.length);
     o.onLevel(Math.min(1, rms * 8));
     const now = Date.now();
-    if (now - t0 < 400) { noise.push(rms); if (noise.length === 8) { noise.sort((a, b) => a - b); threshold = Math.max(0.025, noise[4] * 3); } return; }
-    if (rms > threshold) { if (!speaking) { speaking = true; started = now; o.onSpeechStart(); } lastVoice = now; return; }
+    // Hard cap first: steady noise above the threshold must not record for ever.
+    if (now - t0 > o.maxMs) { stop(); if (speaking) o.onSpeechEnd(); else o.onNoSpeech(); return; }
+    if (now - t0 < 400) {
+      noise.push(rms);
+      // Second-quietest frame times three, clamped: a patient who starts at once must not raise the bar above their own voice.
+      if (noise.length === 8) { noise.sort((a, b) => a - b); threshold = Math.min(0.08, Math.max(0.025, noise[1] * 3)); }
+      return;
+    }
+    if (rms > threshold) { if (!speaking) { speaking = true; o.onSpeechStart(); } lastVoice = now; return; }
     if (speaking && now - lastVoice > o.silenceMs) { stop(); o.onSpeechEnd(); return; }
-    if (!speaking && now - t0 > o.noSpeechMs) { stop(); o.onNoSpeech(); return; }
-    if (speaking && now - started > o.maxMs) { stop(); o.onSpeechEnd(); }
+    if (!speaking && now - t0 > o.noSpeechMs) { stop(); o.onNoSpeech(); }
   }, 50);
   return { stop };
 }
@@ -86,22 +99,34 @@ export function useListener(cfg: ListenerConfig) {
   const cfgRef = useRef(cfg);
   useEffect(() => { cfgRef.current = cfg; });
   const session = useRef<Session | null>(null);
+  const sessionId = useRef(0);
   const stream = useRef<MediaStream | null>(null);
   useEffect(() => {
-    const t = setTimeout(() => setSupported(Boolean(getSR()) || Boolean(navigator.mediaDevices?.getUserMedia)), 0);
+    // The browser recogniser is the keyless engine; a bare microphone only helps on the server path.
+    const t = setTimeout(() => setSupported(Boolean(getSR()) || (cfg.serverStt && hasMic())), 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [cfg.serverStt]);
 
   const getStream = useCallback(async () => {
     if (stream.current?.active) return stream.current;
+    if (!hasMic()) throw new Error("no microphone api (insecure origin?)");
     stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
     return stream.current;
   }, []);
 
   /** Ask for the microphone once; needs a user gesture the first time. */
   const arm = useCallback(async () => {
-    try { await getStream(); setError(null); return true; } catch { setError("not-allowed"); return false; }
+    try {
+      const s = await getStream();
+      // The browser recogniser captures on its own and an open stream can starve it on Android,
+      // so after permission is granted the stream is only kept for the server (recorded) path.
+      if (!cfgRef.current.serverStt) { s.getTracks().forEach((t) => t.stop()); stream.current = null; }
+      setError(null);
+      return true;
+    } catch { setError("not-allowed"); return false; }
   }, [getStream]);
+
+  const clearError = useCallback(() => setError(null), []);
 
   const listen = useCallback((mode: ListenMode, opts: { record?: boolean; maxMs?: number; noSpeechMs?: number } = {}): Promise<SpeechResult | null> => {
     session.current?.abort();
@@ -109,24 +134,35 @@ export function useListener(cfg: ListenerConfig) {
     const Ctor = getSR();
     if (!c.serverStt && (!Ctor || !c.voiceIn)) { setError(!Ctor ? "no-recognizer" : "language-not-supported"); return Promise.resolve(null); }
     setInterim(""); setLevel(0); setState("listening");
+    const mine = ++sessionId.current;
     return new Promise((resolve) => {
       let settled = false;
-      const finish: Finish = (r) => { if (settled) return; settled = true; session.current = null; setState("idle"); setInterim(""); setLevel(0); resolve(r); };
+      const finish: Finish = (r) => {
+        if (settled) return;
+        settled = true;
+        // Only the live session may reset the shared state; an older one finishing late must not.
+        if (sessionId.current === mine) { session.current = null; setState("idle"); setInterim(""); setLevel(0); }
+        resolve(r);
+      };
 
       if (c.serverStt) {
         // ---- recorded path → /api/stt
         let aborted = false, hadSpeech = mode === "hold";
+        let stopRec = () => {};
+        let vad: { stop: () => void } | null = null;
+        // Registered before the microphone opens, so an abort during getUserMedia is not lost.
+        session.current = { stop: () => stopRec(), abort: () => { aborted = true; vad?.stop(); stopRec(); finish(null); } };
         getStream().then((s) => {
-          if (aborted) return finish(null);
+          if (aborted) return;
           const mime = pickMime();
           let mr: MediaRecorder;
           try { mr = new MediaRecorder(s, mime ? { mimeType: mime } : undefined); } catch { setError("audio-capture"); return finish(null); }
           const chunks: Blob[] = [];
           mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-          const stopRec = () => { try { if (mr.state === "recording") mr.stop(); } catch { /* ignore */ } };
-          const vad = mode === "auto" ? startVad(s, {
+          stopRec = () => { try { if (mr.state === "recording") mr.stop(); } catch { /* ignore */ } };
+          vad = mode === "auto" ? startVad(s, {
             onSpeechStart: () => { hadSpeech = true; },
-            onSpeechEnd: stopRec, onNoSpeech: stopRec, onLevel: setLevel,
+            onSpeechEnd: () => stopRec(), onNoSpeech: () => stopRec(), onLevel: setLevel,
             noSpeechMs: opts.noSpeechMs ?? 7000, maxMs: opts.maxMs ?? 25000, silenceMs: 1200,
           }) : null;
           mr.onstop = async () => {
@@ -146,7 +182,6 @@ export function useListener(cfg: ListenerConfig) {
               finish({ text: (j.text ?? "").trim(), confidence: j.confidence ?? null, audio: opts.record ? await toDataUrl(blob) : null, language: j.language ?? null });
             } catch { finish(null); }
           };
-          session.current = { stop: stopRec, abort: () => { aborted = true; vad?.stop(); stopRec(); finish(null); } };
           mr.start(250);
         }).catch(() => { setError("not-allowed"); finish(null); });
         return;
@@ -177,8 +212,10 @@ export function useListener(cfg: ListenerConfig) {
       };
       // Optional raw recording so the doctor can replay exactly what was said.
       let rec: { stop: () => Promise<string | null>; discard: () => void } | null = null;
-      const recReady = opts.record && typeof navigator.mediaDevices?.getUserMedia === "function" && typeof MediaRecorder !== "undefined"
+      let discarded = false;
+      const recReady = opts.record && hasMic() && typeof MediaRecorder !== "undefined"
         ? getStream().then((s) => {
+          if (discarded) return;
           const mr = new MediaRecorder(s);
           const chunks: Blob[] = [];
           mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
@@ -189,14 +226,14 @@ export function useListener(cfg: ListenerConfig) {
         : Promise.resolve();
       r.onend = async () => {
         await recReady;
-        const audio = rec ? await rec.stop() : null;
+        const audio = rec && !discarded ? await rec.stop() : null;
         if (!finalText && errored && errored !== "no-speech" && errored !== "aborted") return finish(null);
         const cs = confs.filter((x) => x > 0);
         finish({ text: finalText.trim(), confidence: cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : null, audio });
       };
       session.current = {
         stop: () => { try { r.stop(); } catch { /* ignore */ } },
-        abort: () => { try { r.abort(); } catch { /* ignore */ } rec?.discard(); finish(null); },
+        abort: () => { try { r.abort(); } catch { /* ignore */ } discarded = true; rec?.discard(); finish(null); },
       };
       try { r.start(); } catch { finish(null); }
     });
@@ -206,7 +243,7 @@ export function useListener(cfg: ListenerConfig) {
   const abort = useCallback(() => session.current?.abort(), []);
   useEffect(() => () => { session.current?.abort(); stream.current?.getTracks().forEach((t) => t.stop()); }, []);
 
-  return { state, interim, level, error, supported, arm, listen, stop, abort };
+  return { state, interim, level, error, supported, arm, clearError, listen, stop, abort };
 }
 
 export function wordCount(s: string) {

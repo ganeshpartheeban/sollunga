@@ -20,18 +20,14 @@ export const viewport: Viewport = {
   themeColor: "#b45309",
   width: "device-width",
   initialScale: 1,
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <head>
-        {/* Ol Chiki (Santali) and Meetei Mayek (Manipuri) are missing from many system font sets; the
-            stylesheet is tiny and the font files download only when those scripts appear on screen. */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- this is the App Router root layout, the right place */}
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Meetei+Mayek&family=Noto+Sans+Ol+Chiki&display=swap" />
-      </head>
       <body className="min-h-full flex flex-col">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
         {children}
         <RegisterSW />
       </body>
