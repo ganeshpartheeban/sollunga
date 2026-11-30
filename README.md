@@ -35,7 +35,7 @@ Open <http://localhost:3000>. No `.env` is needed (Docker Compose 2.24 or newer,
 | `GOOGLE_TTS_API_KEY` | `lib/tts.ts` | Google Cloud voices in 11 languages (used when there is no Sarvam key) |
 | `SOLLUNGA_LANGS` | `/api/status` | the hospital's languages first on the picker, e.g. `kn,ta,te,hi,en` |
 | `SOLLUNGA_PUBLIC_URL` | `/api/status` | the https address phones use; printed under the reception QR |
-| `SOLLUNGA_PORT` | `compose.yml` | host port, default 3000 |
+| `SOLLUNGA_PORT` | `docker-compose.yml` | host port, default 3000 |
 
 Copy `.env.example` to `.env` to set any of them. The container reads `.env` if it exists and runs without it.
 

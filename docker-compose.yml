@@ -1,0 +1,29 @@
+services:
+  sollunga:
+    build: .
+    ports:
+      # Binds on every interface so tablets and phones on the hospital wifi can reach it.
+      - "${SOLLUNGA_PORT:-3000}:3000"
+    # Everything below is optional. The app runs fully without a .env file (keyless mode).
+    # Compose reads a .env next to this file, if there is one, and fills these in; an empty
+    # value means "not set" to the app.
+    environment:
+      # Language model (intake extraction, translation, prescription parsing)
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - LLM_FAST_MODEL=${LLM_FAST_MODEL:-}
+      - LLM_STRONG_MODEL=${LLM_STRONG_MODEL:-}
+      # Voices and speech recognition
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - SARVAM_TTS_MODEL=${SARVAM_TTS_MODEL:-}
+      - SARVAM_TTS_SPEAKER=${SARVAM_TTS_SPEAKER:-}
+      - SARVAM_STT_MODEL=${SARVAM_STT_MODEL:-}
+      - GOOGLE_TTS_API_KEY=${GOOGLE_TTS_API_KEY:-}
+      # The hospital's own languages first on the picker, e.g. SOLLUNGA_LANGS=kn,ta,te,hi,en
+      - SOLLUNGA_LANGS=${SOLLUNGA_LANGS:-}
+      # Optional: the https address phones use (the QR on the reception board), e.g. https://clinic.example.com
+      - SOLLUNGA_PUBLIC_URL=${SOLLUNGA_PUBLIC_URL:-}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
