@@ -11,11 +11,15 @@ const BASE = process.argv[2] ?? "http://127.0.0.1:3210";
 const OUT = resolve(process.argv[3] ?? "tools/demo-video/out");
 mkdirSync(OUT, { recursive: true });
 const SIZE = { width: 1280, height: 800 };
-const STORY = "என் பேரு முருகன், வயசு முப்பத்தி நாலு, மூணு நாளா வயிறு வலிக்குது, சுகர் இருக்கு, metformin சாப்பிடறேன்.";
+const STORY = "என் பேரு முருகன், வயசு முப்பத்தி நாலு. மூணு நாளா வயிறு வலிக்குது, சாப்பிட்டதும் எரியுது. எனக்கு சுகர் இருக்கு, மெட்ஃபார்மின் சாப்பிடறேன். மதுரைல இருந்து வந்து ஹெப்பாள்ல இருக்கேன். ஃபோன் நம்பர் 98400 12345."; // the Murugan sample story, word for word, so the keyless intake fills every field
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => Date.now();
 
-const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
+// PW_CHANNEL=chrome records with the installed Google Chrome (see playwright.config.ts).
+const browser = await chromium.launch({
+  ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}),
+  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--disable-features=MacAppCodeSignClone"],
+});
 const mkCtx = () => browser.newContext({ viewport: SIZE, recordVideo: { dir: OUT, size: SIZE }, permissions: ["microphone"] });
 
 const pages = {}; // name → { page, t0 }
@@ -24,6 +28,8 @@ const speech = []; // every sentence the app showed in its status card, with the
 let seg = null;
 const open = async (name, ctx, url) => { const page = await ctx.newPage(); const t0 = now(); await page.goto(url); pages[name] = { page, t0 }; return page; };
 const begin = (id, page) => { seg = { id, page, start: now(), end: 0, speech: [] }; };
+// The phone spoke while the camera was on a staff screen (confirm, dispense): hear it on the patient cut instead.
+const carry = (pred) => { const prev = segments[segments.length - 1]; const i = prev.speech.findIndex((e) => pred(e.text)); if (i >= 0) { const [e] = prev.speech.splice(i, 1); e.t = seg.start; seg.speech.unshift(e); } };
 const finish = async (holdMs = 0) => { await sleep(holdMs); seg.end = now(); segments.push(seg); seg = null; };
 // Watch the patient's status card: each new text is something the app spoke.
 const watchSpeech = (page, lang) => {
@@ -57,9 +63,9 @@ try {
   const watcher = watchSpeech(patient, "ta");
   await sleep(4500); // the Tamil intro is spoken
   await type(patient, STORY);
-  await patient.locator('[role="status"]').filter({ hasText: "சரியா" }).waitFor({ timeout: 30000 });
+  await patient.locator('div[role="status"]').filter({ hasText: "சரியா" }).waitFor({ timeout: 30000 });
   await sleep(6500); // the read-back is spoken
-  await patient.getByRole("button", { name: /^✓/ }).click();
+  await patient.locator("button", { hasText: "✓" }).first().click();
   await patient.locator("p.text-8xl").waitFor({ timeout: 30000 });
   await finish(6000);
 
@@ -75,9 +81,9 @@ try {
   await doctor.getByRole("button", { name: "Call in" }).click();
   await sleep(2500);
   // the patient, off camera, taps "I am with the doctor"
-  await patient.getByRole("button", { name: /டாக்டர்/ }).click({ timeout: 20000 });
+  await patient.getByRole("button", { name: /டாக்டர/ }).click({ timeout: 20000 });
   await sleep(1500);
-  const ask = doctor.getByRole("textbox").last();
+  const ask = doctor.getByRole("textbox").first();
   await ask.click();
   await ask.pressSequentially("Since when do you have the pain?", { delay: 40 });
   await ask.press("Enter");
@@ -99,10 +105,11 @@ try {
   // ---- 4. patient summary, then pharmacy ---------------------------------------------
   await patient.locator("p.text-5xl").waitFor({ timeout: 30000 });
   begin("summary", "patient");
+  carry((t) => t.startsWith("டாக்டர் சொன்னது") || t.includes("pantoprazole"));
   await sleep(14000); // the Tamil summary is spoken; cards on screen
   await finish(1000);
   const pharmacy = await open("pharmacy", staffCtx, `${BASE}/pharmacy`);
-  const card = pharmacy.locator("main .grid > div", { hasText: new RegExp(`^${token}\\b`) }).first();
+  const card = pharmacy.locator("main .grid > *", { hasText: new RegExp(`^${token}(?!\\d)`) }).first();
   await card.waitFor({ timeout: 20000 });
   begin("pharmacy", "pharmacy");
   await sleep(3500);
@@ -112,6 +119,7 @@ try {
   await pharmacy.locator("main").filter({ hasText: "Dispensed today" }).waitFor({ timeout: 20000 });
   await finish(2500);
   begin("ready", "patient");
+  carry((t) => t.startsWith("உங்கள் மருந்து தயார்"));
   await patient.locator("main").filter({ hasText: "✓" }).waitFor({ timeout: 30000 });
   await finish(4500);
   clearInterval(watcher);

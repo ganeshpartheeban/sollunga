@@ -32,15 +32,15 @@ test("a Tamil patient goes from story to medicines", async ({ browser }) => {
   await patient.getByRole("button", { name: /தமிழ்/ }).click();
   await expect(patient.locator("header")).toContainText("சொல்லுங்க");
   await expect(patient.locator("html")).toHaveAttribute("lang", "ta-IN");
-  await sayAs(patient, "என் பேரு முருகன், வயசு முப்பத்தி நாலு, மூணு நாளா வயிறு வலிக்குது, சுகர் இருக்கு, metformin சாப்பிடறேன்.");
+  await sayAs(patient, "என் பேரு முருகன், வயசு முப்பத்தி நாலு. மூணு நாளா வயிறு வலிக்குது, சாப்பிட்டதும் எரியுது. எனக்கு சுகர் இருக்கு, மெட்ஃபார்மின் சாப்பிடறேன். மதுரைல இருந்து வந்து ஹெப்பாள்ல இருக்கேன். ஃபோன் நம்பர் 98400 12345.");
   // read-back ends with the confirm question
-  await expect(patient.locator('[role="status"]')).toContainText("சரியா", { timeout: 20_000 });
-  await patient.getByRole("button", { name: /^✓/ }).click();
+  await expect(patient.locator('div[role="status"]')).toContainText("சரியா", { timeout: 20_000 });
+  await patient.locator("button", { hasText: "✓" }).first().click();
   const tokenEl = patient.locator("p.text-8xl");
   await expect(tokenEl).toBeVisible({ timeout: 20_000 });
   const token = (await tokenEl.innerText()).trim();
   expect(Number(token)).toBeGreaterThan(0);
-  await expect(patient.getByRole("button", { name: /🆘/ })).toBeVisible();
+  await expect(patient.locator("button", { hasText: "🆘" })).toBeVisible();
 
   // --- doctor: reads the card, calls in
   await doctor.goto("/doctor");
@@ -54,10 +54,10 @@ test("a Tamil patient goes from story to medicines", async ({ browser }) => {
 
   // --- patient hears the room, enters
   await expect(patient.locator("main")).toContainText("→ 3", { timeout: 20_000 });
-  await patient.getByRole("button", { name: /டாக்டர்/ }).click();
+  await patient.getByRole("button", { name: /டாக்டர/ }).click();
 
   // --- doctor asks, patient answers (typed), doctor sees it
-  const askBox = doctor.getByRole("textbox").last();
+  const askBox = doctor.getByRole("textbox").first();
   await askBox.fill("Since when do you have the pain?");
   await askBox.press("Enter");
   await expect(patient.locator("main")).toContainText("Since when do you have the pain?", { timeout: 20_000 });
@@ -75,12 +75,12 @@ test("a Tamil patient goes from story to medicines", async ({ browser }) => {
   // --- patient gets the summary cards and the pharmacy token
   await expect(patient.locator("main")).toContainText("மருந்தகத்தில்", { timeout: 25_000 }).catch(() => {});
   await expect(patient.locator("p.text-5xl")).toHaveText(token, { timeout: 25_000 });
-  await expect(patient.getByRole("button", { name: /🔊/ }).first()).toBeVisible();
+  await expect(patient.locator("button", { hasText: "🔊" }).first()).toBeVisible();
 
   // --- pharmacy: two-tap dispense
   const pharmacy = await staffCtx.newPage();
   await pharmacy.goto("/pharmacy");
-  const card = pharmacy.locator("main .grid > div", { hasText: new RegExp(`^${token}\\b`) }).first();
+  const card = pharmacy.locator("main .grid > *", { hasText: new RegExp(`^${token}(?!\\d)`) }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
   await card.getByRole("button", { name: "Dispensed" }).click();
   await card.getByRole("button", { name: /Tap again to confirm/ }).click();
@@ -115,7 +115,7 @@ test("the kiosk cannot leave the patient screen and arms by itself", async ({ pa
   // with the fake microphone the screen arms and begins its speak/listen loop
   await expect(start).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator('[role="status"]').first()).not.toBeEmpty({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: /🆘/ })).toBeVisible();
+  await expect(page.locator("button", { hasText: "🆘" })).toBeVisible();
 });
 
 test("the staff screens say when the server is unreachable", async ({ page, context }) => {

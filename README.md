@@ -13,7 +13,7 @@ Built for the Scaler × Wispr Flow "India Runs on Voice" hackathon, Round 2. The
 ## Run it
 
 ```bash
-git clone <this repo> && cd sollunga
+git clone https://github.com/ganeshpartheeban/sollunga.git && cd sollunga
 docker compose up
 ```
 

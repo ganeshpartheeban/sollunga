@@ -5,7 +5,7 @@
 # The app's own voice (Tamil sentences it showed while recording) is fetched from /api/tts and
 # mixed in at the moment each sentence appeared on screen.
 set -e
-OUT=${1:-tools/demo-video/out}
+OUT=$(cd "${1:-tools/demo-video/out}" && pwd)   # absolute, node_json requires it
 FINAL=${2:-sollunga-demo.mp4}
 HERE=$(cd "$(dirname "$0")" && pwd)
 FFMPEG=${FFMPEG:-ffmpeg}
@@ -16,7 +16,10 @@ node_json() { node -e "const j=require('$OUT/cuts.json');$1"; }
 BASE=$(node_json 'console.log(j.base)')
 VOICE=$(node -e "console.log(require('$HERE/narration.json').voice)")
 RATE=$(node -e "console.log(require('$HERE/narration.json').rate)")
-dur() { "$FFPROBE" -v error -show_entries format=duration -of csv=p=0 "$1"; }
+dur() { # seconds; falls back to ffmpeg's own Duration line when there is no ffprobe
+  if command -v "$FFPROBE" >/dev/null 2>&1; then "$FFPROBE" -v error -show_entries format=duration -of csv=p=0 "$1"
+  else "$FFMPEG" -i "$1" 2>&1 | sed -n 's/.*Duration: \([0-9]*\):\([0-9]*\):\([0-9.]*\).*/\1 \2 \3/p' | awk '{printf "%.3f\n", $1*3600+$2*60+$3}'; fi
+}
 narrate() { # id text → $OUT/narr-id.aiff
   say -v "$VOICE" -r "$RATE" -o "$OUT/narr-$1.aiff" "$2"
 }
@@ -25,7 +28,7 @@ narrate() { # id text → $OUT/narr-id.aiff
 node -e '
 const { chromium } = require("playwright");
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), args: ["--disable-features=MacAppCodeSignClone"] });
   const c = await b.newContext({ viewport: { width: '"$W"', height: '"$H"' }, recordVideo: { dir: "'"$OUT"'/title", size: { width: '"$W"', height: '"$H"' } } });
   const p = await c.newPage();
   await p.goto("file://'"$HERE"'/title.html");
