@@ -1,0 +1,14 @@
+{
+  "voice": "Rishi",
+  "rate": 172,
+  "title": "Sollunga. Tell your story once. Murugan, thirty-four, from Madurai, cannot read the English form at a Bengaluru hospital. This is his visit, recorded without any API key: the same screens that start with docker compose up.",
+  "segments": {
+    "intake": "The reception tablet greets him and listens. He taps Tamil, and from then on the screen speaks Tamil. He tells his story in his own words, English words included. Here it is typed, which is also the Wispr Flow path. The app reads the story back and asks: correct? Only after yes does a token exist.",
+    "doctor": "The doctor sees the story in English before Murugan walks in, with the Tamil underneath. One tap calls him in, and his phone speaks the room number. The doctor asks a question. It reaches Murugan in writing, and with a language-model key it is spoken in Tamil. His answer comes back with the recording.",
+    "dictate": "The doctor dictates the outcome. With Wispr Flow the same words land in this box; here the sample dictation is used. It becomes a form. The review box shows exactly what Murugan will hear. Nothing exists until the doctor confirms.",
+    "summary": "Murugan's screen now speaks the prescription in Tamil, one card per medicine, with sun and moon icons, and he can ask for it again or slower.",
+    "pharmacy": "The pharmacy sees the same prescription under his token and taps twice to dispense.",
+    "ready": "His phone tells him the medicines are ready.",
+    "reception": "A second patient mentions breathlessness. Reception gets a red banner quoting her words, with the English beside it. Not a diagnosis, only a nudge to look at her now. Sollunga: twenty-two scheduled languages and English, keyless by default, and the doctor decides everything."
+  }
+}
